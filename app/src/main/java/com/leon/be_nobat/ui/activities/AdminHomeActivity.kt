@@ -172,7 +172,13 @@ class AdminHomeActivity : BaseActivity() {
         }
         refreshSubscriptionSuspension()
         findViewById<android.view.View>(R.id.cardBranches)?.setOnClickListener {
-            startActivity(Intent(this, AdminBranchesActivity::class.java))
+            lifecycleScope.launch {
+                if (allPlansExpired && !canManageBusiness()) {
+                    showSuspendedDialog()
+                } else {
+                    startActivity(Intent(this@AdminHomeActivity, AdminBranchesActivity::class.java))
+                }
+            }
         }
 
         findViewById<android.view.View>(R.id.cardError)?.setOnClickListener {
@@ -196,6 +202,8 @@ class AdminHomeActivity : BaseActivity() {
         viewModel.load()
     }
 
+    override fun isPlanExpiredLock(): Boolean = allPlansExpired
+
     private fun checkNotSuspended(): Boolean {
         if (!allPlansExpired) return true
         showSuspendedDialog()
@@ -203,17 +211,27 @@ class AdminHomeActivity : BaseActivity() {
     }
 
     private fun showSuspendedDialog() {
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("حساب مدیریتی در حالت تعلیق است")
-            .setMessage("اشتراک کسب‌وکار یا شعبه شما منقضی شده است. تا زمان تمدید یا ارتقای پلن، سایر امکانات به حالت تعلیق درآمده و تنها امکان تمدید فعال است.")
-            .setPositiveButton("تمدید پلن کسب‌وکار") { _, _ ->
-                startActivity(AdminBusinessEditActivity.createIntent(this))
+        lifecycleScope.launch {
+            val canManage = canManageBusiness()
+            val builder = com.google.android.material.dialog.MaterialAlertDialogBuilder(this@AdminHomeActivity)
+                .setTitle("حساب مدیریتی در حالت تعلیق است")
+            if (canManage) {
+                builder
+                    .setMessage("اشتراک کسب‌وکار یا شعبه شما منقضی شده است. تا زمان تمدید یا ارتقای پلن، سایر امکانات به حالت تعلیق درآمده و تنها امکان تمدید فعال است.")
+                    .setPositiveButton("تمدید پلن کسب‌وکار") { _, _ ->
+                        startActivity(AdminBusinessEditActivity.createIntent(this@AdminHomeActivity))
+                    }
+                    .setNeutralButton("تمدید پلن شعب") { _, _ ->
+                        startActivity(Intent(this@AdminHomeActivity, AdminBranchesActivity::class.java))
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+            } else {
+                builder
+                    .setMessage("اشتراک کسب‌وکار یا شعبه شما منقضی شده است. لطفاً از مدیر یا مالک کسب‌وکار بخواهید نسبت به تمدید اشتراک اقدام کند.")
+                    .setPositiveButton("متوجه شدم", null)
             }
-            .setNeutralButton("تمدید پلن شعب") { _, _ ->
-                startActivity(Intent(this, AdminBranchesActivity::class.java))
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            builder.show()
+        }
     }
 
     private fun refreshSubscriptionSuspension() {
