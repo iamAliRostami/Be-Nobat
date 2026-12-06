@@ -675,6 +675,7 @@ class AdminCalendarActivity : BaseActivity() {
         val etName = dialogView.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.etWalkInCustomerName)
         val etPhone = dialogView.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.etWalkInCustomerPhone)
         val etBranch = dialogView.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.etWalkInBranch)
+        val layoutService = dialogView.findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.layoutWalkInService)
         val etService = dialogView.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.etWalkInService)
         val etResource = dialogView.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.etWalkInResource)
         val etDate = dialogView.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.etWalkInDate)
@@ -682,7 +683,7 @@ class AdminCalendarActivity : BaseActivity() {
         val etNote = dialogView.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.etWalkInNote)
         val tvError = dialogView.findViewById<android.widget.TextView>(R.id.tvWalkInError)
 
-        listOf(etBranch, etService, etResource, etDate, etTime).forEach { et ->
+        listOf(etBranch, etResource, etDate, etTime).forEach { et ->
             et.isFocusable = false
             et.isFocusableInTouchMode = false
             et.isClickable = true
@@ -692,6 +693,13 @@ class AdminCalendarActivity : BaseActivity() {
             et.maxLines = 1
             et.ellipsize = android.text.TextUtils.TruncateAt.END
         }
+        etService.isFocusable = false
+        etService.isFocusableInTouchMode = false
+        etService.isClickable = true
+        etService.isCursorVisible = false
+        etService.keyListener = null
+        etService.maxLines = 2
+        etService.ellipsize = android.text.TextUtils.TruncateAt.END
 
         var selectedDateIso = viewModel.state.value.dateFilter.ifBlank { JalaliDateHelper.getTodayIso() }
         var selectedTime = defaultTime ?: "10:00"
@@ -704,7 +712,7 @@ class AdminCalendarActivity : BaseActivity() {
         var resources = emptyList<com.leon.be_nobat.domain.model.ManagementResource>()
 
         var selectedBranch: com.leon.be_nobat.domain.model.ManagementBranch? = null
-        var selectedService: com.leon.be_nobat.domain.model.ManagementService? = null
+        val selectedServices = linkedSetOf<com.leon.be_nobat.domain.model.ManagementService>()
         var selectedResource: com.leon.be_nobat.domain.model.ManagementResource? = null
 
         fun updateBranch(b: com.leon.be_nobat.domain.model.ManagementBranch?) {
@@ -720,9 +728,17 @@ class AdminCalendarActivity : BaseActivity() {
             } ?: "")
         }
 
-        fun updateService(s: com.leon.be_nobat.domain.model.ManagementService?) {
-            selectedService = s
-            etService.setText(s?.let { "${it.name} (${PersianUtils.formatPrice(it.price, it.currency)})" } ?: "")
+        fun updateServicesDisplay() {
+            if (selectedServices.isEmpty()) {
+                etService.setText("")
+                layoutService.helperText = null
+            } else {
+                etService.setText(selectedServices.joinToString("، ") { it.name })
+                val totalMinutes = selectedServices.sumOf { it.durationMinutes }
+                val totalPrice = selectedServices.sumOf { it.price }
+                val currency = selectedServices.first().currency
+                layoutService.helperText = "${PersianUtils.toPersianDigits(selectedServices.size.toString())} خدمت • ${PersianUtils.toPersianDigits(totalMinutes.toString())} دقیقه • ${PersianUtils.formatPrice(totalPrice, currency)}"
+            }
         }
 
         fun updateResource(r: com.leon.be_nobat.domain.model.ManagementResource?) {
@@ -730,18 +746,37 @@ class AdminCalendarActivity : BaseActivity() {
             etResource.setText(r?.name ?: "بدون کارمند خاص")
         }
 
+        fun loadServicesAndResourcesForBranch(branch: com.leon.be_nobat.domain.model.ManagementBranch) {
+            services = emptyList()
+            resources = emptyList()
+            selectedServices.clear()
+            updateServicesDisplay()
+            updateResource(null)
+            lifecycleScope.launch {
+                val loadedServices = viewModel.getServices(businessId = branch.businessId, branchId = branch.id)
+                val loadedResources = viewModel.getResources(branchId = branch.id, businessId = branch.businessId)
+                if (selectedBranch?.id != branch.id) return@launch
+                services = loadedServices
+                resources = loadedResources
+                if (services.isNotEmpty()) {
+                    selectedServices.add(services.first())
+                }
+                updateServicesDisplay()
+            }
+        }
+
         updateResource(null)
 
         lifecycleScope.launch {
             branches = viewModel.getBranches()
             if (branches.isNotEmpty()) {
-                updateBranch(branches.first())
+                val currentState = viewModel.state.value
+                val initialBranch = currentState.selectedBranchId?.let { bid -> branches.firstOrNull { it.id == bid } }
+                    ?: currentState.selectedBusinessId?.let { bizId -> branches.firstOrNull { it.businessId == bizId } }
+                    ?: branches.first()
+                updateBranch(initialBranch)
+                loadServicesAndResourcesForBranch(initialBranch)
             }
-            services = viewModel.getServices()
-            if (services.isNotEmpty()) {
-                updateService(services.first())
-            }
-            resources = viewModel.getResources()
         }
 
         etBranch.setOnClickListener {
@@ -758,19 +793,34 @@ class AdminCalendarActivity : BaseActivity() {
             MaterialAlertDialogBuilder(this)
                 .setTitle("انتخاب شعبه")
                 .setItems(names) { _, which ->
-                    updateBranch(branches[which])
+                    val chosenBranch = branches[which]
+                    if (selectedBranch?.id != chosenBranch.id) {
+                        updateBranch(chosenBranch)
+                        loadServicesAndResourcesForBranch(chosenBranch)
+                    }
                 }
                 .show()
         }
 
         etService.setOnClickListener {
             if (services.isEmpty()) return@setOnClickListener
-            val names = services.map { "${it.name} (${PersianUtils.formatPrice(it.price, it.currency)})" }.toTypedArray()
+            val names = services.map {
+                "${it.name} (${PersianUtils.formatPrice(it.price, it.currency)} - ${PersianUtils.toPersianDigits(it.durationMinutes.toString())} دقیقه)"
+            }.toTypedArray()
+            val tempSelectedIds = selectedServices.map { it.id }.toMutableSet()
+            val checkedItems = services.map { it.id in tempSelectedIds }.toBooleanArray()
             MaterialAlertDialogBuilder(this)
-                .setTitle("انتخاب نوع خدمت")
-                .setItems(names) { _, which ->
-                    updateService(services[which])
+                .setTitle("انتخاب خدمات")
+                .setMultiChoiceItems(names, checkedItems) { _, which, isChecked ->
+                    val svcId = services[which].id
+                    if (isChecked) tempSelectedIds.add(svcId) else tempSelectedIds.remove(svcId)
                 }
+                .setPositiveButton("تأیید") { _, _ ->
+                    selectedServices.clear()
+                    selectedServices.addAll(services.filter { it.id in tempSelectedIds })
+                    updateServicesDisplay()
+                }
+                .setNegativeButton(R.string.action_cancel, null)
                 .show()
         }
 
@@ -833,9 +883,8 @@ class AdminCalendarActivity : BaseActivity() {
             val btnSubmit = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
             btnSubmit.setOnClickListener {
                 val branch = selectedBranch
-                val service = selectedService
-                if (branch == null || service == null) {
-                    tvError.text = "شعبه و نوع خدمت الزامی هستند."
+                if (branch == null || selectedServices.isEmpty()) {
+                    tvError.text = "شعبه و حداقل یک نوع خدمت الزامی هستند."
                     tvError.isVisible = true
                     return@setOnClickListener
                 }
@@ -850,7 +899,7 @@ class AdminCalendarActivity : BaseActivity() {
 
                 viewModel.createWalkInAppointment(
                     branchId = branch.id,
-                    serviceId = service.id,
+                    serviceIds = selectedServices.map { it.id },
                     resourceId = selectedResource?.id,
                     startsAt = startsAtIso,
                     customerName = name,

@@ -132,9 +132,7 @@ class DemoPlatformRepository(private val dataStore: DemoDataStore, private val t
                 customerReviews = s.customerReviews.filterNot { it.businessId == id },
                 favorites = s.favorites - id,
                 userFavorites = s.userFavorites.mapValues { (_, favs) -> favs - id },
-                businessRequests = s.businessRequests.map {
-                    if (it.approvedBusinessId == id) it.copy(approvedBusinessId = null) else it
-                },
+                businessRequests = s.businessRequests.filterNot { it.approvedBusinessId == id },
             ) to Unit
         }
     }

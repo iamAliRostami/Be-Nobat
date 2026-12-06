@@ -176,7 +176,8 @@ data class ManagementStatusInput(val status: String, val newStartsAt: String? = 
 @Serializable
 data class ManagementWalkInInput(
     val branchId: String,
-    val serviceId: String,
+    val serviceId: String? = null,
+    val serviceIds: List<String> = emptyList(),
     val resourceId: String? = null,
     val startsAt: String,
     val customerName: String? = null,

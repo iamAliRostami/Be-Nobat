@@ -340,12 +340,14 @@ class AdminCalendarViewModel(
     }
 
     suspend fun getBranches() = managementRepo?.listBranches(pageSize = 100)?.getOrNull()?.items ?: emptyList()
-    suspend fun getServices(branchId: String? = null) = managementRepo?.listServices(pageSize = 100)?.getOrNull()?.items ?: emptyList()
-    suspend fun getResources(branchId: String? = null) = managementRepo?.listResources(branchId = branchId, pageSize = 100)?.getOrNull()?.items ?: emptyList()
+    suspend fun getServices(businessId: String? = null, branchId: String? = null) =
+        managementRepo?.listServices(businessId = businessId, branchId = branchId, includeInactive = false, pageSize = 100)?.getOrNull()?.items ?: emptyList()
+    suspend fun getResources(branchId: String? = null, businessId: String? = null) =
+        managementRepo?.listResources(branchId = branchId, businessId = businessId, includeInactive = false, pageSize = 100)?.getOrNull()?.items ?: emptyList()
 
     fun createWalkInAppointment(
         branchId: String,
-        serviceId: String,
+        serviceIds: List<String>,
         resourceId: String?,
         startsAt: String,
         customerName: String?,
@@ -357,9 +359,11 @@ class AdminCalendarViewModel(
             onResult(false, "سرویس در دسترس نیست")
             return@launch
         }
+        val cleanIds = serviceIds.filter { it.isNotBlank() }.distinct()
         val input = com.leon.be_nobat.domain.model.ManagementWalkInInput(
             branchId = branchId,
-            serviceId = serviceId,
+            serviceId = cleanIds.firstOrNull(),
+            serviceIds = cleanIds,
             resourceId = resourceId,
             startsAt = startsAt,
             customerName = customerName,

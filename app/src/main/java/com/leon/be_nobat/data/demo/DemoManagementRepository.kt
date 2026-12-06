@@ -1227,12 +1227,16 @@ class DemoManagementRepository(private val dataStore: DemoDataStore, private val
         requireActor(false)
         update { s ->
             val branch = s.branches.firstOrNull { it.id == input.branchId } ?: error("شعبه یافت نشد.")
-            val service = s.services.firstOrNull { it.id == input.serviceId } ?: error("خدمت یافت نشد.")
+            val requestedIds = input.serviceIds.ifEmpty { listOfNotNull(input.serviceId) }.distinct()
+            val selectedServices = requestedIds.mapNotNull { sid -> s.services.firstOrNull { it.id == sid } }
+            if (selectedServices.isEmpty()) error("خدمت یافت نشد.")
             val resource = input.resourceId?.let { rid -> s.resources.firstOrNull { it.id == rid } }
             val id = demoId()
+            val totalDurationMinutes = selectedServices.sumOf { it.durationMinutes }
+            val totalPrice = selectedServices.sumOf { it.price }
             val startCal = JalaliDateHelper.parseIsoToCalendar(input.startsAt) ?: java.util.Calendar.getInstance()
             val endCal = java.util.Calendar.getInstance().apply {
-                timeInMillis = startCal.timeInMillis + service.durationMinutes * 60 * 1000L
+                timeInMillis = startCal.timeInMillis + totalDurationMinutes * 60 * 1000L
             }
             val endsAtIso = JalaliDateHelper.formatCalendarToIso(endCal)
             val trackingCode = id.takeLast(8).uppercase()
@@ -1246,15 +1250,15 @@ class DemoManagementRepository(private val dataStore: DemoDataStore, private val
                 customerName = input.customerName?.ifBlank { "مشتری متفرقه" } ?: "مشتری متفرقه",
                 customerEmail = "",
                 customerPhoneNumber = input.phoneNumber,
-                serviceId = service.id,
-                serviceName = service.name,
-                serviceNames = listOf(service.name),
+                serviceId = selectedServices.first().id,
+                serviceName = selectedServices.joinToString("، ") { it.name },
+                serviceNames = selectedServices.map { it.name },
                 resourceId = resource?.id,
                 resourceName = resource?.name,
                 startsAt = input.startsAt,
                 endsAt = endsAtIso,
-                finalPrice = service.price,
-                currency = service.currency,
+                finalPrice = totalPrice,
+                currency = selectedServices.first().currency,
                 status = "Confirmed",
                 trackingCode = trackingCode,
                 customerNote = input.note ?: "مراجعه حضوری / متفرقه",
