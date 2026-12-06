@@ -1222,6 +1222,40 @@ class DemoManagementRepository(private val dataStore: DemoDataStore, private val
         }
     }
 
+    override suspend fun moveAppointment(id: String, input: com.leon.be_nobat.domain.model.ManagementMoveAppointmentInput): Result<ManagementAppointment> = runCatching {
+        simulateNetworkDelay()
+        requireActor(false)
+        update { s ->
+            val appt = s.appointments.firstOrNull { it.id == id } ?: error("نوبت یافت نشد.")
+            val durationA = ((JalaliDateHelper.parseIsoToCalendar(appt.endsAt)?.timeInMillis ?: 0L) -
+                (JalaliDateHelper.parseIsoToCalendar(appt.startsAt)?.timeInMillis ?: 0L)).coerceAtLeast(15 * 60_000L)
+            val swapId = input.swapWithAppointmentId?.takeIf { it.isNotBlank() }
+            if (swapId != null) {
+                val other = s.appointments.firstOrNull { it.id == swapId } ?: error("نوبت مقصد یافت نشد.")
+                val durationB = ((JalaliDateHelper.parseIsoToCalendar(other.endsAt)?.timeInMillis ?: 0L) -
+                    (JalaliDateHelper.parseIsoToCalendar(other.startsAt)?.timeInMillis ?: 0L)).coerceAtLeast(15 * 60_000L)
+                val newACal = JalaliDateHelper.parseIsoToCalendar(other.startsAt) ?: java.util.Calendar.getInstance()
+                val newAEnd = JalaliDateHelper.formatCalendarToIso(java.util.Calendar.getInstance().apply { timeInMillis = newACal.timeInMillis + durationA })
+                val newBCal = JalaliDateHelper.parseIsoToCalendar(appt.startsAt) ?: java.util.Calendar.getInstance()
+                val newBEnd = JalaliDateHelper.formatCalendarToIso(java.util.Calendar.getInstance().apply { timeInMillis = newBCal.timeInMillis + durationB })
+                val updatedA = appt.copy(startsAt = other.startsAt, endsAt = newAEnd)
+                val updatedB = other.copy(startsAt = appt.startsAt, endsAt = newBEnd)
+                s.copy(appointments = s.appointments.map {
+                    when (it.id) {
+                        updatedA.id -> updatedA
+                        updatedB.id -> updatedB
+                        else -> it
+                    }
+                }) to updatedA
+            } else {
+                val startCal = JalaliDateHelper.parseIsoToCalendar(input.targetStartsAt) ?: java.util.Calendar.getInstance()
+                val endIso = JalaliDateHelper.formatCalendarToIso(java.util.Calendar.getInstance().apply { timeInMillis = startCal.timeInMillis + durationA })
+                val updated = appt.copy(startsAt = input.targetStartsAt, endsAt = endIso)
+                s.copy(appointments = s.appointments.map { if (it.id == id) updated else it }) to updated
+            }
+        }
+    }
+
     override suspend fun createWalkInAppointment(input: com.leon.be_nobat.domain.model.ManagementWalkInInput): Result<ManagementAppointment> = runCatching {
         simulateNetworkDelay()
         requireActor(false)

@@ -174,6 +174,13 @@ data class ManagementAvailabilityInput(
 data class ManagementStatusInput(val status: String, val newStartsAt: String? = null)
 
 @Serializable
+data class ManagementMoveAppointmentInput(
+    val targetStartsAt: String,
+    val swapWithAppointmentId: String? = null,
+    val allowOverlap: Boolean = false,
+)
+
+@Serializable
 data class ManagementWalkInInput(
     val branchId: String,
     val serviceId: String? = null,
