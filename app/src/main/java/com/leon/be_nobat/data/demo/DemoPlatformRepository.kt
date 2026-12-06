@@ -407,7 +407,7 @@ class DemoPlatformRepository(private val dataStore: DemoDataStore, private val t
         }
     }
 
-    override suspend fun approveBusinessRequest(id: String): Result<BusinessRequest> = runCatching {
+    override suspend fun approveBusinessRequest(id: String, planType: String?): Result<BusinessRequest> = runCatching {
         simulateNetworkDelay()
         requireAdmin()
         dataStore.update { s ->
