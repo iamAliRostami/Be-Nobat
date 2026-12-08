@@ -731,6 +731,23 @@ class BeNobatApiClient(
     suspend inline fun <reified T> platformResetUserPassword(id: String): Result<T> =
         postEmpty("/platform/users/$id/reset-password")
 
+    /** GET /platform/password-resets. */
+    suspend inline fun <reified T> platformListPasswordResets(
+        status: String? = null, q: String? = null, page: Int = 1, pageSize: Int = 50,
+    ): Result<T> = get("/platform/password-resets") {
+        status?.let { parameter("status", it) }
+        q?.let { parameter("q", it) }
+        parameter("page", page); parameter("pageSize", pageSize)
+    }
+
+    /** POST /platform/password-resets/{id}/resolve. */
+    suspend inline fun <reified T> platformResolvePasswordReset(id: String): Result<T> =
+        postEmpty("/platform/password-resets/$id/resolve")
+
+    /** POST /platform/password-resets/{id}/reject. */
+    suspend inline fun <reified T> platformRejectPasswordReset(id: String): Result<T> =
+        postEmpty("/platform/password-resets/$id/reject")
+
     /** GET /platform/pricing. */
     suspend inline fun <reified T> getPlatformPricingAdmin(): Result<T> = get("/platform/pricing")
 

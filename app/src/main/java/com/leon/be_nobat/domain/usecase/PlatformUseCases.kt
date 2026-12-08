@@ -103,6 +103,20 @@ class PlatformResetPasswordUseCase(private val repo: PlatformRepository) {
     suspend operator fun invoke(id: String): Result<PlatformResetPasswordResponse> = repo.resetUserPassword(id)
 }
 
+class PlatformListPasswordResetsUseCase(private val repo: PlatformRepository) {
+    suspend operator fun invoke(
+        status: String? = null, q: String? = null, page: Int = 1, pageSize: Int = 50,
+    ): Result<ApiPage<com.leon.be_nobat.domain.model.PasswordResetRequest>> = repo.listPasswordResets(status, q, page, pageSize)
+}
+
+class PlatformResolvePasswordResetUseCase(private val repo: PlatformRepository) {
+    suspend operator fun invoke(id: String): Result<com.leon.be_nobat.domain.model.ResolvePasswordResetResponse> = repo.resolvePasswordReset(id)
+}
+
+class PlatformRejectPasswordResetUseCase(private val repo: PlatformRepository) {
+    suspend operator fun invoke(id: String): Result<com.leon.be_nobat.domain.model.PasswordResetRequest> = repo.rejectPasswordReset(id)
+}
+
 class PlatformListBusinessRequestsUseCase(private val repo: PlatformRepository) {
     suspend operator fun invoke(
         status: String? = null, q: String? = null, page: Int = 1, pageSize: Int = 25,

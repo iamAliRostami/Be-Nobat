@@ -96,6 +96,17 @@ class PlatformRepositoryImpl(
     override suspend fun resetUserPassword(id: String): Result<PlatformResetPasswordResponse> =
         api.platformResetUserPassword(id)
 
+    override suspend fun listPasswordResets(
+        status: String?, q: String?, page: Int, pageSize: Int,
+    ): Result<ApiPage<com.leon.be_nobat.domain.model.PasswordResetRequest>> =
+        api.platformListPasswordResets(status, q, page, pageSize)
+
+    override suspend fun resolvePasswordReset(id: String): Result<com.leon.be_nobat.domain.model.ResolvePasswordResetResponse> =
+        api.platformResolvePasswordReset(id)
+
+    override suspend fun rejectPasswordReset(id: String): Result<com.leon.be_nobat.domain.model.PasswordResetRequest> =
+        api.platformRejectPasswordReset(id)
+
     override suspend fun getPlatformPricing(): Result<com.leon.be_nobat.domain.model.PlatformPricing> =
         api.getPlatformPricingAdmin()
 

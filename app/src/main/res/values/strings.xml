@@ -575,6 +575,15 @@
     <string name="tab_users_customers">مشتریان</string>
     <string name="tab_users_managers">مدیران</string>
     <string name="tab_users_staff">پرسنل</string>
+    <string name="tab_users_password_resets">درخواست‌های ریست رمز</string>
+    <string name="password_reset_unknown_user">کاربر ناشناس یا مهمان</string>
+    <string name="password_reset_approve_btn">تأیید و صدور رمز موقت</string>
+    <string name="password_reset_reject_btn">رد درخواست</string>
+    <string name="password_reset_status_pending">در انتظار بررسی</string>
+    <string name="password_reset_status_resolved">انجام شده</string>
+    <string name="password_reset_status_rejected">رد شده</string>
+    <string name="password_reset_rejected_msg">درخواست بازیابی رمز عبور رد شد.</string>
+    <string name="calendar_no_slots_or_appointments">در این تاریخ ساعت کاری یا نوبتی ثبت نشده است.</string>
 
     <!-- Business Request & Platform Requests -->
     <string name="business_request_title">درخواست کسب‌وکار</string>

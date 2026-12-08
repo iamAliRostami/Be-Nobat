@@ -331,6 +331,9 @@ class AdminCalendarActivity : BaseActivity() {
             append("${getString(R.string.label_price, PersianUtils.formatPrice(item.finalPrice, item.currency))}\n")
             append("${getString(R.string.label_tracking_code, "\u200E${PersianUtils.toPersianDigits(item.trackingCode)}\u200E")}\n")
             append(getString(R.string.label_status, resolveStatusLabel(item.status)))
+            if (item.status == "Cancelled") {
+                append("\nلغو شده توسط: ${cancelledByLabel(item)} (این ساعت اکنون خالی است)")
+            }
             if (item.customerNote.isNotBlank()) {
                 append("\n${getString(R.string.label_customer_note, item.customerNote)}")
             }
@@ -652,18 +655,21 @@ class AdminCalendarActivity : BaseActivity() {
         renderAdminError(state.error) { viewModel.load() }
         updateFilterBar(state)
 
+        val emptyStateView = findViewById<android.widget.TextView>(R.id.emptyStateText)
         val isSlotsOverview = state.statusFilter.isNullOrBlank() && !state.allDates
         if (isSlotsOverview) {
             listView.isVisible = false
-            slotsGrid.isVisible = true
             val slots = buildDaySlots(state.items, state.activeSlots, state.dateFilter)
+            slotsGrid.isVisible = slots.isNotEmpty()
             slotsAdapter.submitList(slots)
-            findViewById<android.widget.TextView>(R.id.emptyStateText).isVisible = false
+            emptyStateView.text = getString(R.string.calendar_no_slots_or_appointments)
+            emptyStateView.isVisible = !state.loading && slots.isEmpty()
         } else {
             slotsGrid.isVisible = false
             listView.isVisible = true
             adapter.submitList(state.items)
-            findViewById<android.widget.TextView>(R.id.emptyStateText).isVisible = !state.loading && state.items.isEmpty()
+            emptyStateView.text = getString(R.string.empty_list)
+            emptyStateView.isVisible = !state.loading && state.items.isEmpty()
         }
 
         // Date toolbar rendering
@@ -922,13 +928,23 @@ class AdminCalendarActivity : BaseActivity() {
             }
             val slotIso = JalaliDateHelper.parseTimeToIso(dateIso, timeStr)
             val slotMillis = JalaliDateHelper.parseIsoToCalendar(slotIso)?.timeInMillis ?: Long.MAX_VALUE
-            val isUnbookable = matching.isEmpty() && isActive && slotMillis <= minBookableMillis
+            val hasActive = matching.any { it.status != "Cancelled" }
+            val isUnbookable = !hasActive && isActive && slotMillis <= minBookableMillis
             CalendarSlotItem(timeStr, matching, isActive = isActive, isUnbookable = isUnbookable)
         }
     }
 
+    private fun cancelledByLabel(appt: ManagementAppointment): String {
+        val actor = appt.cancelledBy?.takeIf { it.isNotBlank() }
+        val customer = appt.customerName.ifBlank { getString(R.string.role_customer) }
+        return if (actor == null || actor == "مشتری") "مشتری ($customer)" else actor
+    }
+
     private fun onSlotClicked(slot: CalendarSlotItem) {
-        if (slot.appointments.isEmpty()) {
+        val activeAppts = slot.appointments.filter { it.status != "Cancelled" }
+        val cancelledAppts = slot.appointments.filter { it.status == "Cancelled" }
+
+        if (activeAppts.isEmpty() && cancelledAppts.isEmpty()) {
             MaterialAlertDialogBuilder(this)
                 .setTitle(getString(R.string.label_time, PersianUtils.toPersianDigits(slot.time)))
                 .setMessage("در این ساعت نوبتی ثبت نشده است (ساعت آزاد).")
@@ -937,10 +953,26 @@ class AdminCalendarActivity : BaseActivity() {
                 }
                 .setNegativeButton(R.string.action_close, null)
                 .show()
-        } else if (slot.appointments.size == 1) {
-            showAppointmentDetails(slot.appointments.first())
+        } else if (activeAppts.isEmpty()) {
+            val info = cancelledAppts.joinToString("\n") { appt ->
+                val customer = appt.customerName.ifBlank { getString(R.string.role_customer) }
+                "• نوبت $customer توسط ${cancelledByLabel(appt)} لغو شده است."
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle("${getString(R.string.label_time, PersianUtils.toPersianDigits(slot.time))} (ساعت آزاد)")
+                .setMessage("این ساعت هم‌اکنون خالی و قابل رزرو است.\n\n$info")
+                .setPositiveButton("ثبت نوبت حضوری") { _, _ ->
+                    openWalkInDialog(slot.time)
+                }
+                .setNeutralButton("جزئیات نوبت لغوشده") { _, _ ->
+                    showAppointmentDetails(cancelledAppts.first())
+                }
+                .setNegativeButton(R.string.action_close, null)
+                .show()
+        } else if (activeAppts.size == 1) {
+            showAppointmentDetails(activeAppts.first())
         } else {
-            val names = slot.appointments.map { appt ->
+            val names = activeAppts.map { appt ->
                 val name = appt.customerName.ifBlank { appt.businessName }
                 val status = resolveStatusLabel(appt.status)
                 "$name ($status)"
@@ -948,7 +980,7 @@ class AdminCalendarActivity : BaseActivity() {
             MaterialAlertDialogBuilder(this)
                 .setTitle("نوبت‌های ساعت ${PersianUtils.toPersianDigits(slot.time)}")
                 .setItems(names) { _, which ->
-                    showAppointmentDetails(slot.appointments[which])
+                    showAppointmentDetails(activeAppts[which])
                 }
                 .setNeutralButton("ثبت نوبت دیگر") { _, _ ->
                     openWalkInDialog(slot.time)
@@ -1396,8 +1428,9 @@ class AdminCalendarActivity : BaseActivity() {
             fun bind(item: CalendarSlotItem, onClick: (CalendarSlotItem) -> Unit) {
                 val ctx = itemView.context
                 tvTime.text = PersianUtils.toPersianDigits(item.time)
-                val appts = item.appointments
-                if (appts.isEmpty() && item.isUnbookable) {
+                val activeAppts = item.appointments.filter { it.status != "Cancelled" }
+                val cancelledAppts = item.appointments.filter { it.status == "Cancelled" }
+                if (activeAppts.isEmpty() && item.isUnbookable) {
                     cardSlot.isEnabled = false
                     cardSlot.isClickable = false
                     cardSlot.setOnClickListener(null)
@@ -1408,7 +1441,7 @@ class AdminCalendarActivity : BaseActivity() {
                     tvStatusBadge.backgroundTintList = android.content.res.ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(ctx, R.color.colorSlotUnbookableBadgeBg))
                     cardSlot.setStrokeColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.colorSlotUnbookableStroke))
                     cardSlot.setCardBackgroundColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.colorSlotUnbookableBackground))
-                } else if (appts.isEmpty() && !item.isActive) {
+                } else if (activeAppts.isEmpty() && !item.isActive) {
                     cardSlot.isEnabled = false
                     cardSlot.isClickable = false
                     cardSlot.setOnClickListener(null)
@@ -1419,12 +1452,19 @@ class AdminCalendarActivity : BaseActivity() {
                     tvStatusBadge.backgroundTintList = android.content.res.ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(ctx, R.color.colorSlotInactiveBadgeBg))
                     cardSlot.setStrokeColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.colorSlotInactiveStroke))
                     cardSlot.setCardBackgroundColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.colorSlotInactiveBackground))
-                } else if (appts.isEmpty()) {
+                } else if (activeAppts.isEmpty()) {
                     cardSlot.isEnabled = true
                     cardSlot.isClickable = true
                     cardSlot.alpha = 1.0f
                     cardSlot.setOnClickListener { onClick(item) }
-                    tvStatusBadge.isVisible = false
+                    if (cancelledAppts.isNotEmpty()) {
+                        tvStatusBadge.isVisible = true
+                        tvStatusBadge.backgroundTintList = null
+                        tvStatusBadge.text = "خالی (لغوشده)"
+                        StatusBadgeHelper.applyBadgeStyle(tvStatusBadge, StatusBadgeHelper.BadgeStyle.NEUTRAL)
+                    } else {
+                        tvStatusBadge.isVisible = false
+                    }
                     cardSlot.setStrokeColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.colorOutline))
                     cardSlot.setCardBackgroundColor(com.google.android.material.color.MaterialColors.getColor(itemView, com.google.android.material.R.attr.colorSurface))
                 } else {
@@ -1434,20 +1474,11 @@ class AdminCalendarActivity : BaseActivity() {
                     cardSlot.setOnClickListener { onClick(item) }
                     tvStatusBadge.isVisible = true
                     tvStatusBadge.backgroundTintList = null
-                    val primary = appts.first()
-                    if (appts.size > 1) {
-                        tvStatusBadge.text = "${PersianUtils.toPersianDigits(appts.size)} نوبت"
-                    } else {
-                        tvStatusBadge.text = when (primary.status) {
-                            "Pending" -> itemView.context.getString(R.string.appointment_status_pending)
-                            "Confirmed" -> itemView.context.getString(R.string.appointment_status_confirmed)
-                            "Completed" -> itemView.context.getString(R.string.appointment_status_completed)
-                            "Cancelled" -> itemView.context.getString(R.string.appointment_status_cancelled)
-                            "NoShow" -> itemView.context.getString(R.string.appointment_status_no_show)
-                            else -> primary.status
-                        }
-                    }
+                    val primary = activeAppts.first()
                     StatusBadgeHelper.applyAppointmentStatus(tvStatusBadge, primary.status)
+                    if (activeAppts.size > 1) {
+                        tvStatusBadge.text = "${PersianUtils.toPersianDigits(activeAppts.size)} نوبت"
+                    }
                     val strokeColor = when (primary.status) {
                         "Pending" -> R.color.status_indicator_pending
                         "Confirmed" -> R.color.status_indicator_confirmed

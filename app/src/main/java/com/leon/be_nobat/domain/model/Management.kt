@@ -246,6 +246,7 @@ data class ManagementAppointment(
     val depositTrackingCode: String? = null,
     val depositReceiptUrl: String? = null,
     val depositPaidAt: String? = null,
+    val cancelledBy: String? = null,
 )
 
 @Serializable
@@ -324,6 +325,28 @@ data class ManagementCreatedUser(
 
 @Serializable
 data class PlatformResetPasswordResponse(
+    val userId: String = "",
+    val temporaryPassword: String = "",
+)
+
+@Serializable
+data class PasswordResetRequest(
+    val id: String = "",
+    val userId: String? = null,
+    val userDisplayName: String? = null,
+    val userEmail: String? = null,
+    val userPhoneNumber: String? = null,
+    val identifier: String = "",
+    val contactInfo: String? = null,
+    val status: String = "Pending",
+    val createdAt: String = "",
+    val resolvedAt: String? = null,
+    val adminNote: String? = null,
+)
+
+@Serializable
+data class ResolvePasswordResetResponse(
+    val request: PasswordResetRequest = PasswordResetRequest(),
     val userId: String = "",
     val temporaryPassword: String = "",
 )

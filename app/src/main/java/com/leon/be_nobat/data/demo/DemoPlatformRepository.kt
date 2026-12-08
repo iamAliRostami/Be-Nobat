@@ -359,6 +359,26 @@ class DemoPlatformRepository(private val dataStore: DemoDataStore, private val t
         }
     }
 
+    override suspend fun listPasswordResets(
+        status: String?, q: String?, page: Int, pageSize: Int,
+    ): Result<ApiPage<PasswordResetRequest>> = runCatching {
+        simulateNetworkDelay()
+        requireAdmin()
+        ApiPage(emptyList(), page, pageSize, 0)
+    }
+
+    override suspend fun resolvePasswordReset(id: String): Result<ResolvePasswordResetResponse> = runCatching {
+        simulateNetworkDelay()
+        requireAdmin()
+        error("درخواست یافت نشد.")
+    }
+
+    override suspend fun rejectPasswordReset(id: String): Result<PasswordResetRequest> = runCatching {
+        simulateNetworkDelay()
+        requireAdmin()
+        error("درخواست یافت نشد.")
+    }
+
     override suspend fun getPlatformPricing(): Result<PlatformPricing> = runCatching {
         simulateNetworkDelay()
         dataStore.read { it.platformPricing }

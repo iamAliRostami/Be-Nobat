@@ -73,6 +73,17 @@ interface PlatformRepository {
     suspend fun setUserActive(id: String, active: Boolean): Result<ManagementUser>
     suspend fun resetUserPassword(id: String): Result<PlatformResetPasswordResponse>
 
+    // password reset requests
+    suspend fun listPasswordResets(
+        status: String? = null,
+        q: String? = null,
+        page: Int = 1,
+        pageSize: Int = 50,
+    ): Result<ApiPage<com.leon.be_nobat.domain.model.PasswordResetRequest>>
+
+    suspend fun resolvePasswordReset(id: String): Result<com.leon.be_nobat.domain.model.ResolvePasswordResetResponse>
+    suspend fun rejectPasswordReset(id: String): Result<com.leon.be_nobat.domain.model.PasswordResetRequest>
+
     // platform pricing
     suspend fun getPlatformPricing(): Result<com.leon.be_nobat.domain.model.PlatformPricing>
     suspend fun updatePlatformPricing(input: com.leon.be_nobat.domain.model.PlatformPricingInput): Result<com.leon.be_nobat.domain.model.PlatformPricing>
