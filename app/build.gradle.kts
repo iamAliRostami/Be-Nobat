@@ -15,6 +15,7 @@ val localProperties = Properties().apply {
 android {
     namespace = "com.leon.be_nobat"
     compileSdk = 37
+    buildToolsVersion = "37.0.0"
 
     defaultConfig {
         applicationId = "com.leon.be_nobat"

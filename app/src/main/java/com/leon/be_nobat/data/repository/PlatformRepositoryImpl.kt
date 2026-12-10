@@ -12,6 +12,7 @@ import com.leon.be_nobat.domain.model.ManagementCreatedUser
 import com.leon.be_nobat.domain.model.ManagementUser
 import com.leon.be_nobat.domain.model.ManagementUserInput
 import com.leon.be_nobat.domain.model.ManagementRolesInput
+import com.leon.be_nobat.domain.model.PlatformPlanAdjustInput
 import com.leon.be_nobat.domain.model.PlatformResetPasswordResponse
 import com.leon.be_nobat.domain.repository.PlatformRepository
 import kotlinx.serialization.json.Json
@@ -39,6 +40,9 @@ class PlatformRepositoryImpl(
 
     override suspend fun updateBusiness(id: String, input: ManagementBusinessInput): Result<ManagementBusiness> =
         api.platformUpdateBusiness(id, encode(input))
+
+    override suspend fun adjustBusinessPlan(id: String, input: PlatformPlanAdjustInput): Result<ManagementBusiness> =
+        api.platformAdjustBusinessPlan(id, encode(input))
 
     override suspend fun setBusinessActive(id: String, active: Boolean): Result<ManagementBusiness> =
         api.platformSetBusinessActive(id, encodeActive(active))

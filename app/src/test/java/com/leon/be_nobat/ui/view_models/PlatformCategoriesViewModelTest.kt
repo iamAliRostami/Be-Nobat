@@ -121,6 +121,7 @@ class PlatformCategoriesViewModelTest {
             Result.success(ApiPage())
         override suspend fun createBusiness(input: ManagementBusinessInput): Result<ManagementBusiness> = TODO()
         override suspend fun updateBusiness(id: String, input: ManagementBusinessInput): Result<ManagementBusiness> = TODO()
+        override suspend fun adjustBusinessPlan(id: String, input: PlatformPlanAdjustInput): Result<ManagementBusiness> = TODO()
         override suspend fun setBusinessActive(id: String, active: Boolean): Result<ManagementBusiness> = TODO()
         override suspend fun deleteBusiness(id: String): Result<Unit> = TODO()
 

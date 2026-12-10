@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.leon.be_nobat.data.remote.ApiPage
 import com.leon.be_nobat.domain.model.ManagementBusiness
+import com.leon.be_nobat.domain.model.PlatformPlanAdjustInput
+import com.leon.be_nobat.domain.usecase.PlatformAdjustBusinessPlanUseCase
 import com.leon.be_nobat.domain.usecase.PlatformCreateBusinessUseCase
 import com.leon.be_nobat.domain.usecase.PlatformDeleteBusinessUseCase
 import com.leon.be_nobat.domain.usecase.PlatformListBusinessesUseCase
@@ -27,6 +29,7 @@ class PlatformBusinessesViewModel(
     private val list: PlatformListBusinessesUseCase,
     private val createUseCase: PlatformCreateBusinessUseCase,
     private val updateUseCase: PlatformUpdateBusinessUseCase,
+    private val adjustPlanUseCase: PlatformAdjustBusinessPlanUseCase,
     private val toggle: PlatformToggleBusinessActiveUseCase,
     private val deleteUseCase: PlatformDeleteBusinessUseCase,
 ) : ViewModel() {
@@ -68,6 +71,15 @@ class PlatformBusinessesViewModel(
             .onSuccess { updated ->
                 val items = _state.value.items.map { if (it.id == id) updated else it }
                 _state.value = _state.value.copy(items = items, message = "updated")
+            }
+            .onFailure { e -> _state.value = _state.value.copy(error = e.message) }
+    }
+
+    fun adjustPlan(id: String, input: PlatformPlanAdjustInput) = viewModelScope.launch {
+        adjustPlanUseCase(id, input)
+            .onSuccess { updated ->
+                val items = _state.value.items.map { if (it.id == id) updated else it }
+                _state.value = _state.value.copy(items = items, message = "plan_updated")
             }
             .onFailure { e -> _state.value = _state.value.copy(error = e.message) }
     }

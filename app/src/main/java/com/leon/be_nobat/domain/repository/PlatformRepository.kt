@@ -11,6 +11,7 @@ import com.leon.be_nobat.domain.model.ManagementCreatedUser
 import com.leon.be_nobat.domain.model.ManagementUser
 import com.leon.be_nobat.domain.model.ManagementUserInput
 import com.leon.be_nobat.domain.model.ManagementRolesInput
+import com.leon.be_nobat.domain.model.PlatformPlanAdjustInput
 import com.leon.be_nobat.domain.model.PlatformResetPasswordResponse
 
 /**
@@ -28,6 +29,7 @@ interface PlatformRepository {
 
     suspend fun createBusiness(input: ManagementBusinessInput): Result<ManagementBusiness>
     suspend fun updateBusiness(id: String, input: ManagementBusinessInput): Result<ManagementBusiness>
+    suspend fun adjustBusinessPlan(id: String, input: PlatformPlanAdjustInput): Result<ManagementBusiness>
     suspend fun setBusinessActive(id: String, active: Boolean): Result<ManagementBusiness>
     suspend fun deleteBusiness(id: String): Result<Unit>
 

@@ -1063,7 +1063,7 @@ class AdminCalendarActivity : BaseActivity() {
 
         fun updateResource(r: com.leon.be_nobat.domain.model.ManagementResource?) {
             selectedResource = r
-            etResource.setText(r?.name ?: "بدون کارمند خاص")
+            etResource.setText(r?.name ?: "بدون ارائه‌دهنده (شعبه بدون کارمند)")
         }
 
         fun loadServicesAndResourcesForBranch(branch: com.leon.be_nobat.domain.model.ManagementBranch) {
@@ -1071,7 +1071,8 @@ class AdminCalendarActivity : BaseActivity() {
             resources = emptyList()
             selectedServices.clear()
             updateServicesDisplay()
-            updateResource(null)
+            selectedResource = null
+            etResource.setText("در حال بارگذاری...")
             lifecycleScope.launch {
                 val loadedServices = viewModel.getServices(businessId = branch.businessId, branchId = branch.id)
                 val loadedResources = viewModel.getResources(branchId = branch.id, businessId = branch.businessId)
@@ -1082,10 +1083,11 @@ class AdminCalendarActivity : BaseActivity() {
                     selectedServices.add(services.first())
                 }
                 updateServicesDisplay()
+                val activeResourceId = viewModel.state.value.selectedResourceId
+                val defaultRes = loadedResources.firstOrNull { it.id == activeResourceId } ?: loadedResources.firstOrNull()
+                updateResource(defaultRes)
             }
         }
-
-        updateResource(null)
 
         lifecycleScope.launch {
             branches = viewModel.getBranches()
@@ -1145,16 +1147,15 @@ class AdminCalendarActivity : BaseActivity() {
         }
 
         etResource.setOnClickListener {
-            val list = mutableListOf("بدون کارمند خاص")
-            list.addAll(resources.map { it.name })
+            if (resources.isEmpty()) {
+                com.leon.be_nobat.helpers.AppToast.show(this, "ارائه‌دهنده‌ای برای این شعبه ثبت نشده است.")
+                return@setOnClickListener
+            }
+            val list = resources.map { it.name }
             MaterialAlertDialogBuilder(this)
                 .setTitle("انتخاب ارائه‌دهنده")
                 .setItems(list.toTypedArray()) { _, which ->
-                    if (which == 0) {
-                        updateResource(null)
-                    } else {
-                        updateResource(resources[which - 1])
-                    }
+                    updateResource(resources[which])
                 }
                 .show()
         }
@@ -1205,6 +1206,11 @@ class AdminCalendarActivity : BaseActivity() {
                 val branch = selectedBranch
                 if (branch == null || selectedServices.isEmpty()) {
                     tvError.text = "شعبه و حداقل یک نوع خدمت الزامی هستند."
+                    tvError.isVisible = true
+                    return@setOnClickListener
+                }
+                if (resources.isNotEmpty() && selectedResource == null) {
+                    tvError.text = "لطفاً ارائه‌دهنده / کارمند را انتخاب کنید."
                     tvError.isVisible = true
                     return@setOnClickListener
                 }

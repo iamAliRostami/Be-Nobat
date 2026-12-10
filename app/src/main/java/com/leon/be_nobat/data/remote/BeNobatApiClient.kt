@@ -647,6 +647,10 @@ class BeNobatApiClient(
     suspend inline fun <reified T> platformUpdateBusiness(id: String, body: JsonObject): Result<T> =
         put("/platform/businesses/$id", body)
 
+    /** PUT /platform/businesses/{id}/plan. */
+    suspend inline fun <reified T> platformAdjustBusinessPlan(id: String, body: JsonObject): Result<T> =
+        put("/platform/businesses/$id/plan", body)
+
     /** PUT /platform/businesses/{id}/active. */
     suspend inline fun <reified T> platformSetBusinessActive(id: String, body: JsonObject): Result<T> =
         put("/platform/businesses/$id/active", body)

@@ -10,6 +10,7 @@ import com.leon.be_nobat.domain.model.ManagementCategoryInput
 import com.leon.be_nobat.domain.model.ManagementCreatedUser
 import com.leon.be_nobat.domain.model.ManagementUser
 import com.leon.be_nobat.domain.model.ManagementUserInput
+import com.leon.be_nobat.domain.model.PlatformPlanAdjustInput
 import com.leon.be_nobat.domain.model.PlatformResetPasswordResponse
 import com.leon.be_nobat.domain.repository.PlatformRepository
 
@@ -25,6 +26,10 @@ class PlatformCreateBusinessUseCase(private val repo: PlatformRepository) {
 
 class PlatformUpdateBusinessUseCase(private val repo: PlatformRepository) {
     suspend operator fun invoke(id: String, input: ManagementBusinessInput): Result<ManagementBusiness> = repo.updateBusiness(id, input)
+}
+
+class PlatformAdjustBusinessPlanUseCase(private val repo: PlatformRepository) {
+    suspend operator fun invoke(id: String, input: PlatformPlanAdjustInput): Result<ManagementBusiness> = repo.adjustBusinessPlan(id, input)
 }
 
 class PlatformToggleBusinessActiveUseCase(private val repo: PlatformRepository) {

@@ -273,6 +273,7 @@ val useCaseModule = module {
     factory { PlatformListBusinessesUseCase(get()) }
     factory { PlatformCreateBusinessUseCase(get()) }
     factory { PlatformUpdateBusinessUseCase(get()) }
+    factory { PlatformAdjustBusinessPlanUseCase(get()) }
     factory { PlatformToggleBusinessActiveUseCase(get()) }
     factory { PlatformDeleteBusinessUseCase(get()) }
     factory { PlatformListCatalogUseCase(get()) }
@@ -325,7 +326,7 @@ val viewModelModule = module {
     viewModel { AdminSystemMessagesViewModel(get()) }
 
     // Platform
-    viewModel { PlatformBusinessesViewModel(get(), get(), get(), get(), get()) }
+    viewModel { PlatformBusinessesViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { PlatformCatalogViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { PlatformCategoriesViewModel(get(), get(), get(), get()) }
     viewModel { PlatformAccessViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
