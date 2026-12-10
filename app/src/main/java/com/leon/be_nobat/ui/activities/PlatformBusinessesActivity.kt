@@ -1,8 +1,12 @@
 package com.leon.be_nobat.ui.activities
 
+import android.content.Context
 import android.os.Bundle
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -42,6 +46,21 @@ class PlatformBusinessesActivity : BaseActivity() {
 
         swipeRefresh = findViewById(R.id.swipeRefresh)
         swipeRefresh.setOnRefreshListener { viewModel.load() }
+
+        findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.adminSearchLayout)?.isVisible = true
+        findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.adminSearchInput)?.apply {
+            hint = "جست‌وجوی نام، دسته‌بندی یا شهر کسب‌وکار..."
+            doAfterTextChanged { text -> viewModel.setSearchQuery(text?.toString().orEmpty()) }
+            setOnEditorActionListener { v, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                    val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                    imm?.hideSoftInputFromWindow(v.windowToken, 0)
+                    true
+                } else {
+                    false
+                }
+            }
+        }
 
         adapter = BusinessesAdapter(
             onToggle = { biz -> viewModel.toggleActive(biz.id, !biz.active) },
@@ -100,10 +119,10 @@ class PlatformBusinessesActivity : BaseActivity() {
 
     private fun render(state: PlatformBusinessesUiState) {
         swipeRefresh.isRefreshing = state.loading
-        findViewById<android.widget.ProgressBar>(R.id.loadingProgress).isVisible = state.loading && state.items.isEmpty()
-        findViewById<android.widget.TextView>(R.id.emptyStateText).isVisible = !state.loading && state.items.isEmpty()
+        findViewById<android.widget.ProgressBar>(R.id.loadingProgress).isVisible = state.loading && state.filteredItems.isEmpty()
+        findViewById<android.widget.TextView>(R.id.emptyStateText).isVisible = !state.loading && state.filteredItems.isEmpty()
         renderAdminError(state.error) { viewModel.load() }
-        adapter.submitList(state.items)
+        adapter.submitList(state.filteredItems)
         if (state.message == "plan_updated") {
             Snackbar.make(swipeRefresh, "پلن و اشتراک کسب‌وکار با موفقیت اصلاح شد.", Snackbar.LENGTH_SHORT).show()
         }

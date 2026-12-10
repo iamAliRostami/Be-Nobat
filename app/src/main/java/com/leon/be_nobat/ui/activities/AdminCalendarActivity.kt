@@ -448,10 +448,11 @@ class AdminCalendarActivity : BaseActivity() {
         }
 
         val startCal = JalaliDateHelper.parseIsoToCalendar(item.startsAt)
-        var selectedDateIso = startCal?.let { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(it.time) }
+        val origDateIso = startCal?.let { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(it.time) }
+        val origTime = startCal?.let { "%02d:%02d".format(Locale.US, it.get(Calendar.HOUR_OF_DAY), it.get(Calendar.MINUTE)) }
+        var selectedDateIso = origDateIso
             ?: viewModel.state.value.dateFilter.ifBlank { JalaliDateHelper.getTodayIso() }
-        var selectedTime = startCal?.let { "%02d:%02d".format(Locale.US, it.get(Calendar.HOUR_OF_DAY), it.get(Calendar.MINUTE)) }
-            ?: "10:00"
+        var selectedTime = origTime ?: "10:00"
 
         tvSubtitle.text = "${item.customerName.ifBlank { "مشتری" }} — ${JalaliDateHelper.formatIsoDateTime(item.startsAt)}"
         etDate.setText(JalaliDateHelper.formatIsoToJalali(selectedDateIso))
@@ -465,7 +466,16 @@ class AdminCalendarActivity : BaseActivity() {
         var conflictingAppointments = emptyList<ManagementAppointment>()
         var selectedSwapTarget: ManagementAppointment? = null
 
+        fun isSameAsCurrentTime(): Boolean =
+            origDateIso != null && origTime != null && selectedDateIso == origDateIso && selectedTime == origTime
+
         fun updateConflictUi() {
+            if (isSameAsCurrentTime()) {
+                conflictingAppointments = emptyList()
+                layoutConflict.isVisible = false
+                selectedSwapTarget = null
+                return
+            }
             val targetIso = JalaliDateHelper.parseTimeToIso(selectedDateIso, selectedTime)
             val targetStartMillis = JalaliDateHelper.parseIsoToCalendar(targetIso)?.timeInMillis ?: 0L
             val targetEndMillis = targetStartMillis + durationMillis
@@ -575,7 +585,12 @@ class AdminCalendarActivity : BaseActivity() {
             }
             val labels = builtSlots.map { slot ->
                 val t = PersianUtils.toPersianDigits(slot.time)
-                if (slot.appointments.isNotEmpty()) {
+                val isCurrentSlot = origDateIso == selectedDateIso && origTime == slot.time
+                if (isCurrentSlot && slot.appointments.isNotEmpty()) {
+                    "$t — زمان فعلی (${slot.appointments.joinToString("، ") { it.customerName }})"
+                } else if (isCurrentSlot) {
+                    "$t — زمان فعلی"
+                } else if (slot.appointments.isNotEmpty()) {
                     "$t — پر (${slot.appointments.joinToString("، ") { it.customerName }})"
                 } else if (slot.isActive) {
                     "$t — آزاد"
@@ -602,6 +617,11 @@ class AdminCalendarActivity : BaseActivity() {
         dialog.setOnShowListener {
             val btnSubmit = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
             btnSubmit.setOnClickListener {
+                if (isSameAsCurrentTime()) {
+                    tvError.text = "زمان انتخاب‌شده با زمان فعلی نوبت یکسان است."
+                    tvError.isVisible = true
+                    return@setOnClickListener
+                }
                 val targetStartsAtIso = JalaliDateHelper.parseTimeToIso(selectedDateIso, selectedTime)
                 val hasConflict = conflictingAppointments.isNotEmpty()
                 val swapWithId = if (hasConflict && rbSwap.isChecked) selectedSwapTarget?.id else null
@@ -872,59 +892,107 @@ class AdminCalendarActivity : BaseActivity() {
         activeSlots: List<com.leon.be_nobat.ui.view_models.admin.CalendarGridSlot>?,
         dateIso: String,
     ): List<CalendarSlotItem> {
-        val baseSlots: List<Pair<String, Boolean>> = if (activeSlots != null) {
-            val byTime = activeSlots.associate { it.time to it.isActive }.toMutableMap()
-            items.forEach { appt ->
-                val cal = JalaliDateHelper.parseIsoToCalendar(appt.startsAt) ?: return@forEach
-                val h = cal.get(Calendar.HOUR_OF_DAY)
-                val m = (cal.get(Calendar.MINUTE) / 30) * 30
-                val key = "%02d:%02d".format(Locale.US, h, m)
-                if (!byTime.containsKey(key)) byTime[key] = false
+        fun minuteOfDay(iso: String): Int? {
+            val cal = JalaliDateHelper.parseIsoToCalendar(iso) ?: return null
+            return cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        }
+
+        val activeSpans = items
+            .filter { it.status != "Cancelled" }
+            .mapNotNull { appt ->
+                val s = minuteOfDay(appt.startsAt) ?: return@mapNotNull null
+                val eRaw = minuteOfDay(appt.endsAt)
+                val e = if (eRaw == null || eRaw <= s) 1440 else eRaw
+                s to e
             }
-            byTime.entries.sortedBy { it.key }.map { it.key to it.value }
+            .sortedBy { it.first }
+
+        val allStarts = items.mapNotNull { minuteOfDay(it.startsAt) }.sorted()
+
+        val activeRanges: List<Pair<Int, Int>>
+        val minActiveStart: Int
+        val maxActiveEnd: Int
+        if (activeSlots != null) {
+            if (activeSlots.isEmpty() && allStarts.isEmpty()) return emptyList()
+            val ranges = mutableListOf<Pair<Int, Int>>()
+            var minS = Int.MAX_VALUE
+            var maxE = Int.MIN_VALUE
+            activeSlots.forEach { slot ->
+                val parts = slot.time.split(":")
+                val m = parts[0].toInt() * 60 + parts[1].toInt()
+                if (m < minS) minS = m
+                if (m + 30 > maxE) maxE = minOf(1440, m + 30)
+                if (slot.isActive) {
+                    val endM = minOf(1440, m + 30)
+                    if (ranges.isNotEmpty() && ranges.last().second == m) {
+                        ranges[ranges.lastIndex] = ranges.last().first to endM
+                    } else {
+                        ranges.add(m to endM)
+                    }
+                }
+            }
+            activeRanges = ranges
+            minActiveStart = if (minS == Int.MAX_VALUE) 600 else minS
+            maxActiveEnd = if (maxE == Int.MIN_VALUE) 1140 else maxE
         } else {
             var startHour = 10
             var endHour = 18
-            var endMinute = 30
-
             items.forEach { appt ->
                 val cal = JalaliDateHelper.parseIsoToCalendar(appt.startsAt)
                 if (cal != null) {
                     val h = cal.get(Calendar.HOUR_OF_DAY)
                     if (h < startHour) startHour = h
-                    if (h > endHour) {
-                        endHour = h
-                        endMinute = if (cal.get(Calendar.MINUTE) >= 30) 30 else 0
-                    }
+                    if (h > endHour) endHour = h
                 }
             }
+            minActiveStart = startHour * 60
+            maxActiveEnd = minOf(1440, (endHour + 1) * 60)
+            activeRanges = listOf(minActiveStart to maxActiveEnd)
+        }
 
-            val fallback = mutableListOf<Pair<String, Boolean>>()
-            var h = startHour
-            var m = 0
-            while (h < endHour || (h == endHour && m <= endMinute)) {
-                fallback.add("%02d:%02d".format(Locale.US, h, m) to true)
-                m += 30
-                if (m >= 60) {
-                    h++
-                    m = 0
-                }
+        val generatedSlots: List<Pair<Int, Boolean>> = if (activeRanges.isEmpty()) {
+            allStarts.map { (it / 30) * 30 }.distinct().sorted().map { it to false }
+        } else {
+            val minApptStart = if (allStarts.isNotEmpty()) (allStarts.first() / 30) * 30 else minActiveStart
+            val maxApptEnd = when {
+                activeSpans.isNotEmpty() -> activeSpans.maxOf { it.second }
+                allStarts.isNotEmpty() -> allStarts.last() + 30
+                else -> maxActiveEnd
             }
-            fallback
+            val minSpan = minOf(minActiveStart, minApptStart)
+            val maxSpan = maxOf(maxActiveEnd, maxApptEnd)
+
+            val list = mutableListOf<Pair<Int, Boolean>>()
+            var startMin = minSpan
+            while (startMin < 1440) {
+                val overlapping = activeSpans.filter { it.first <= startMin && it.second > startMin }
+                val nextMin = if (overlapping.isNotEmpty()) {
+                    minOf(1440, maxOf(startMin + 1, overlapping.maxOf { it.second }))
+                } else {
+                    val upcoming = activeSpans.firstOrNull { it.first > startMin && it.first < startMin + 30 }
+                    if (upcoming != null) upcoming.first else minOf(1440, startMin + 30)
+                }
+
+                val endMin = minOf(1440, nextMin)
+                val inActive = activeRanges.any { (rs, re) -> startMin < re && endMin > rs }
+                val hasAppt = overlapping.isNotEmpty() || allStarts.any { it in startMin until endMin }
+                if (!inActive && !hasAppt && startMin >= maxSpan) break
+                if (inActive || hasAppt || (startMin in minActiveStart until maxActiveEnd)) {
+                    list.add(startMin to inActive)
+                }
+                if (nextMin <= startMin) break
+                startMin = nextMin
+            }
+            list
         }
 
         val minBookableMillis = System.currentTimeMillis() + 30 * 60_000L
-        return baseSlots.map { (timeStr, isActive) ->
-            val parts = timeStr.split(":")
-            val h = parts[0].toInt()
-            val m = parts[1].toInt()
+        return generatedSlots.mapIndexed { idx, (startMin, isActive) ->
+            val timeStr = "%02d:%02d".format(Locale.US, startMin / 60, startMin % 60)
+            val nextStartMin = if (idx + 1 < generatedSlots.size) generatedSlots[idx + 1].first else startMin + 30
             val matching = items.filter { appt ->
-                val cal = JalaliDateHelper.parseIsoToCalendar(appt.startsAt)
-                if (cal != null) {
-                    val apptH = cal.get(Calendar.HOUR_OF_DAY)
-                    val apptM = cal.get(Calendar.MINUTE)
-                    apptH == h && apptM >= m && apptM < m + 30
-                } else false
+                val apptMin = minuteOfDay(appt.startsAt) ?: return@filter false
+                apptMin in startMin until nextStartMin
             }
             val slotIso = JalaliDateHelper.parseTimeToIso(dateIso, timeStr)
             val slotMillis = JalaliDateHelper.parseIsoToCalendar(slotIso)?.timeInMillis ?: Long.MAX_VALUE

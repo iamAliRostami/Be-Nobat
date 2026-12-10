@@ -816,13 +816,29 @@ class BeNobatApiClient(
     /** GET /platform/announcements */
     suspend inline fun <reified T> platformAnnouncements(): Result<T> = get("/platform/announcements")
 
+    /** GET /platform/announcement-targets */
+    suspend inline fun <reified T> platformAnnouncementTargets(): Result<T> = get("/platform/announcement-targets")
+
     /** POST /platform/announcements */
-    suspend inline fun <reified T> platformCreateAnnouncement(title: String, content: String, priority: String, targetUserId: String?): Result<T> =
+    suspend inline fun <reified T> platformCreateAnnouncement(
+        title: String,
+        content: String,
+        priority: String,
+        targetUserId: String? = null,
+        targetUserIds: List<String>? = null,
+        targetBranchId: String? = null,
+        targetBusinessId: String? = null,
+    ): Result<T> =
         post("/platform/announcements", buildJsonObject {
             put("title", title)
             put("content", content)
             put("priority", priority)
             targetUserId?.let { put("targetUserId", it) }
+            targetUserIds?.takeIf { it.isNotEmpty() }?.let { ids ->
+                put("targetUserIds", kotlinx.serialization.json.JsonArray(ids.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+            }
+            targetBranchId?.let { put("targetBranchId", it) }
+            targetBusinessId?.let { put("targetBusinessId", it) }
         })
 
     /** DELETE /platform/announcements/{id} */

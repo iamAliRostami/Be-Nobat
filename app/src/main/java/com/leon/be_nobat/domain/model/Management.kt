@@ -536,6 +536,39 @@ data class PlatformAnnouncementDto(
 )
 
 @Serializable
+data class AnnouncementTargetUserDto(
+    val id: String = "",
+    val displayName: String = "",
+    val phoneNumber: String? = null,
+    val email: String? = null,
+    val roles: List<String> = emptyList(),
+)
+
+@Serializable
+data class AnnouncementTargetBusinessDto(
+    val id: String = "",
+    val name: String = "",
+    val city: String = "",
+    val memberCount: Int = 0,
+)
+
+@Serializable
+data class AnnouncementTargetBranchDto(
+    val id: String = "",
+    val businessId: String = "",
+    val name: String = "",
+    val businessName: String = "",
+    val memberCount: Int = 0,
+)
+
+@Serializable
+data class AnnouncementTargetsResponse(
+    val users: List<AnnouncementTargetUserDto> = emptyList(),
+    val businesses: List<AnnouncementTargetBusinessDto> = emptyList(),
+    val branches: List<AnnouncementTargetBranchDto> = emptyList(),
+)
+
+@Serializable
 data class SidebarBadgesDto(
     val pendingAppointments: Int = 0,
     val pendingReviews: Int = 0,

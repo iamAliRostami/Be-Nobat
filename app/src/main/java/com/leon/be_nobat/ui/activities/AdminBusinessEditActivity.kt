@@ -68,7 +68,8 @@ class AdminBusinessEditActivity : BaseActivity() {
     private var selectedHeaderBase64: String? = null
 
     private lateinit var cardSelectBusiness: View
-    private lateinit var spinnerSelectBusiness: Spinner
+    private lateinit var tilSelectBusiness: TextInputLayout
+    private lateinit var etSelectBusiness: TextInputEditText
     private lateinit var ivLogoPreview: ImageView
     private lateinit var ivCoverPreview: ImageView
     private lateinit var cardBusinessPlan: View
@@ -208,7 +209,8 @@ class AdminBusinessEditActivity : BaseActivity() {
         )
 
         cardSelectBusiness = findViewById(R.id.cardSelectBusiness)
-        spinnerSelectBusiness = findViewById(R.id.spinnerSelectBusiness)
+        tilSelectBusiness = findViewById(R.id.tilSelectBusiness)
+        etSelectBusiness = findViewById(R.id.etSelectBusiness)
 
         ivLogoPreview = findViewById(R.id.ivLogoPreview)
         ivCoverPreview = findViewById(R.id.ivCoverPreview)
@@ -388,21 +390,30 @@ class AdminBusinessEditActivity : BaseActivity() {
 
             if (managedBusinesses.size > 1) {
                 cardSelectBusiness.isVisible = true
-                val bizNames = managedBusinesses.map { it.name }
-                val spinnerAdapter = ArrayAdapter(this@AdminBusinessEditActivity, android.R.layout.simple_spinner_item, bizNames).apply {
-                    setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-                }
-                spinnerSelectBusiness.adapter = spinnerAdapter
-                spinnerSelectBusiness.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                    override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                        val selected = managedBusinesses.getOrNull(position) ?: return
-                        if (selected.id != editingBusinessId) {
-                            editingBusinessId = selected.id
-                            loadBusinessDetails(selected.id)
+                val openBusinessPicker = {
+                    val items = managedBusinesses.map { biz ->
+                        com.leon.be_nobat.helpers.SearchablePickerDialog.PickerItem(
+                            value = biz.id,
+                            label = biz.name,
+                            subtitle = "${biz.category} • ${biz.city}",
+                        )
+                    }
+                    com.leon.be_nobat.helpers.SearchablePickerDialog.show(
+                        context = this@AdminBusinessEditActivity,
+                        title = "انتخاب کسب‌وکار",
+                        items = items,
+                        selectedValue = editingBusinessId,
+                        searchHint = "جست‌وجوی کسب‌وکار...",
+                    ) { chosen ->
+                        etSelectBusiness.setText(chosen.label)
+                        if (chosen.value != editingBusinessId) {
+                            editingBusinessId = chosen.value
+                            loadBusinessDetails(chosen.value)
                         }
                     }
-                    override fun onNothingSelected(parent: AdapterView<*>?) {}
                 }
+                etSelectBusiness.setOnClickListener { openBusinessPicker() }
+                tilSelectBusiness.setEndIconOnClickListener { openBusinessPicker() }
             } else {
                 cardSelectBusiness.isVisible = false
             }
@@ -424,9 +435,9 @@ class AdminBusinessEditActivity : BaseActivity() {
             }
 
             editingBusinessId = targetId
-            val idx = managedBusinesses.indexOfFirst { it.id == targetId }
-            if (idx >= 0 && managedBusinesses.size > 1) {
-                spinnerSelectBusiness.setSelection(idx)
+            val selectedBiz = managedBusinesses.firstOrNull { it.id == targetId }
+            if (selectedBiz != null && managedBusinesses.size > 1) {
+                etSelectBusiness.setText(selectedBiz.name)
             }
 
             loadBusinessDetails(targetId)
