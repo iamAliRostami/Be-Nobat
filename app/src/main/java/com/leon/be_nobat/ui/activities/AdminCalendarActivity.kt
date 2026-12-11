@@ -578,20 +578,22 @@ class AdminCalendarActivity : BaseActivity() {
         }
 
         btnPickSlot.setOnClickListener {
-            val builtSlots = buildDaySlots(dayAppointments, daySlots.ifEmpty { null }, selectedDateIso)
+            val slotSource = if (origDateIso == selectedDateIso) dayAppointments + item else dayAppointments
+            val builtSlots = buildDaySlots(slotSource, daySlots.ifEmpty { null }, selectedDateIso)
             if (builtSlots.isEmpty()) {
                 com.leon.be_nobat.helpers.AppToast.show(this, "ساعتی برای این روز یافت نشد.")
                 return@setOnClickListener
             }
             val labels = builtSlots.map { slot ->
                 val t = PersianUtils.toPersianDigits(slot.time)
+                val otherAppts = slot.appointments.filter { it.id != item.id }
                 val isCurrentSlot = origDateIso == selectedDateIso && origTime == slot.time
-                if (isCurrentSlot && slot.appointments.isNotEmpty()) {
-                    "$t — زمان فعلی (${slot.appointments.joinToString("، ") { it.customerName }})"
+                if (isCurrentSlot && otherAppts.isNotEmpty()) {
+                    "$t — زمان فعلی (${otherAppts.joinToString("، ") { it.customerName }})"
                 } else if (isCurrentSlot) {
                     "$t — زمان فعلی"
-                } else if (slot.appointments.isNotEmpty()) {
-                    "$t — پر (${slot.appointments.joinToString("، ") { it.customerName }})"
+                } else if (otherAppts.isNotEmpty()) {
+                    "$t — پر (${otherAppts.joinToString("، ") { it.customerName }})"
                 } else if (slot.isActive) {
                     "$t — آزاد"
                 } else {

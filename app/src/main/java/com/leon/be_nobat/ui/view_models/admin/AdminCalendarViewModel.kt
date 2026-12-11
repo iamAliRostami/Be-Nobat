@@ -400,8 +400,8 @@ class AdminCalendarViewModel(
         ).getOrNull()?.items.orEmpty()
             .filter {
                 it.id != excludeAppointmentId &&
-                    (it.status == "Pending" || it.status == "Confirmed") &&
-                    (resourceId == null || it.resourceId == null || it.resourceId == resourceId)
+                    (it.status.equals("Pending", ignoreCase = true) || it.status.equals("Confirmed", ignoreCase = true)) &&
+                    it.resourceId == resourceId
             }
         val slots = computeActiveSlots(
             dateIso = dateIso,
