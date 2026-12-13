@@ -149,6 +149,12 @@ class AdminBusinessEditActivity : BaseActivity() {
         }
     }
 
+    private val pickReceiptLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            onImagePickedCallback?.invoke(uri)
+        }
+    }
+
     private val cropAvatarLauncher = registerForActivityResult(ImageCropContract()) { croppedUri: Uri? ->
         croppedUri ?: return@registerForActivityResult
         currentAvatarViewerSource = croppedUri.toString()
@@ -828,7 +834,7 @@ class AdminBusinessEditActivity : BaseActivity() {
                         }
                     }
                 }
-                pickGenericLauncher.launch("image/*")
+                pickReceiptLauncher.launch("image/*")
             }
 
             btnConfirm.text = if (isPlatform) "تمدید فوری" else "ارسال درخواست"

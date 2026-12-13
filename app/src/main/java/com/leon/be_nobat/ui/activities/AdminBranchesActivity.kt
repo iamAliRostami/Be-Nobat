@@ -43,10 +43,9 @@ class AdminBranchesActivity : BaseActivity() {
     private lateinit var statusTabs: TabLayout
 
     private var onImagePickedCallback: ((Uri) -> Unit)? = null
-    private val cropReceiptLauncher = registerForActivityResult(ImageCropContract()) { croppedUri: Uri? -> if (croppedUri != null) onImagePickedCallback?.invoke(croppedUri) }
     private val pickReceiptLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
-            cropReceiptLauncher.launch(ImageCropRequest(uri, aspectRatio = 0f))
+            onImagePickedCallback?.invoke(uri)
         }
     }
 
