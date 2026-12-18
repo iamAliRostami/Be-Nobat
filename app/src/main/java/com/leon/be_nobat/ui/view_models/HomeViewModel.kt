@@ -54,6 +54,10 @@ data class HomeUiState(
     val categories: List<Category> = emptyList(),
     val sortOption: BusinessSortOption = BusinessSortOption.DEFAULT,
     val filterInstantOnly: Boolean = false,
+    val locationLat: Double? = null,
+    val locationLng: Double? = null,
+    val locationLabel: String? = null,
+    val maxDistanceKm: Double? = null,
     val error: String? = null,
     val favoriteSnapshot: Map<String, Boolean> = emptyMap(),
     val loadingTodaySlots: Boolean = false,
@@ -109,7 +113,15 @@ class HomeViewModel(
             _state.value = _state.value.copy(loading = initial, refreshing = !initial, error = null)
             val s = _state.value
             val favoritesRequest = async { listFavorites?.invoke() }
-            val businessesResult = listBusinesses(s.query.ifBlank { null }, s.city.ifBlank { null }, s.category.ifBlank { null }, page = 1)
+            val businessesResult = listBusinesses(
+                q = s.query.ifBlank { null },
+                city = s.city.ifBlank { null },
+                category = s.category.ifBlank { null },
+                page = 1,
+                lat = s.locationLat,
+                lng = s.locationLng,
+                maxDistanceKm = s.maxDistanceKm,
+            )
             val favMap = favoritesRequest.await()?.getOrNull()?.items
                 ?.associate { it.id to true } ?: _state.value.favoriteSnapshot
             // Repositories may wrap cancellation in Result; do not publish obsolete responses.
@@ -139,7 +151,15 @@ class HomeViewModel(
         if (businessesJob?.isActive == true || s.loading || s.refreshing || !s.hasMore) return
         businessesJob = viewModelScope.launch {
             _state.value = s.copy(loading = true)
-            val result = listBusinesses(s.query.ifBlank { null }, s.city.ifBlank { null }, s.category.ifBlank { null }, page = s.page + 1)
+            val result = listBusinesses(
+                q = s.query.ifBlank { null },
+                city = s.city.ifBlank { null },
+                category = s.category.ifBlank { null },
+                page = s.page + 1,
+                lat = s.locationLat,
+                lng = s.locationLng,
+                maxDistanceKm = s.maxDistanceKm,
+            )
             ensureActive()
             result.onSuccess { page ->
                     val current = _state.value
@@ -171,6 +191,20 @@ class HomeViewModel(
         _state.value = _state.value.copy(category = cat)
     }
 
+    fun setLocationFilter(lat: Double?, lng: Double?, label: String?, maxDistanceKm: Double?) {
+        _state.value = _state.value.copy(
+            locationLat = lat,
+            locationLng = lng,
+            locationLabel = label,
+            maxDistanceKm = maxDistanceKm,
+        )
+        refresh(initial = true)
+    }
+
+    fun clearLocationFilter() {
+        setLocationFilter(null, null, null, null)
+    }
+
     fun setSortAndFilter(sortOption: BusinessSortOption, instantOnly: Boolean) {
         val s = _state.value
         val filtered = applyFilterAndSort(s.rawItems, sortOption, instantOnly, s.favoriteSnapshot)
@@ -191,7 +225,7 @@ class HomeViewModel(
             BusinessSortOption.SERVICES -> result.sortedByDescending { it.serviceCount }
             BusinessSortOption.NAME -> result.sortedBy { it.name }
         }
-        if (favorites.isNotEmpty()) {
+        if (favorites.isNotEmpty() && _state.value.locationLat == null) {
             result = result.sortedByDescending { favorites[it.id] == true }
         }
         return result

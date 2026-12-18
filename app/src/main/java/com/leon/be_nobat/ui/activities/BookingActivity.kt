@@ -141,8 +141,11 @@ class BookingActivity : BaseActivity() {
             }
         }
         findViewById<View>(R.id.btnNextWindow).setOnClickListener {
-            windowOffsetDays += 7
-            refreshDateStrip(windowOffsetDays)
+            val maxDays = effectiveMaxAdvanceDays()
+            if (windowOffsetDays + 14 <= maxDays) {
+                windowOffsetDays += 7
+                refreshDateStrip(windowOffsetDays)
+            }
         }
         findViewById<View>(R.id.btnPickCalendar).setOnClickListener {
             showStandardCalendar()
@@ -186,10 +189,13 @@ class BookingActivity : BaseActivity() {
         }
 
         // Pre-fill user phone if logged in
+        val tilPhone = findViewById<com.google.android.material.textfield.TextInputLayout>(R.id.tilPhone)
+        val etPhone = findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.etPhone)
+        com.leon.be_nobat.helpers.PhonePasteHelper.attach(tilPhone, etPhone)
         lifecycleScope.launch {
             val phone = tokenManager.currentSession()?.user?.phoneNumber
             if (!phone.isNullOrBlank()) {
-                findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.etPhone).setText(phone)
+                etPhone.setText(phone)
             }
         }
 
@@ -264,17 +270,32 @@ class BookingActivity : BaseActivity() {
         }
     }
 
+    private var lastMaxAdvanceDays: Int = 90
+
+    private fun effectiveMaxAdvanceDays(): Int {
+        val state = viewModel.state.value
+        return state.selectedBranch?.maxAdvanceDays ?: 90
+    }
+
+    private fun maxAdvanceIsoDate(): String {
+        val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, effectiveMaxAdvanceDays()) }
+        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
+    }
+
     private fun refreshDateStrip(offset: Int) {
+        val maxDays = effectiveMaxAdvanceDays()
         val days = buildDayItems(offset)
         dateStripAdapter?.submitList(days)
         findViewById<View>(R.id.btnPrevWindow)?.isEnabled = offset > 0
+        findViewById<View>(R.id.btnNextWindow)?.isEnabled = (offset + 14) <= maxDays
     }
 
     private fun buildDayItems(startOffset: Int): List<BookingDayItem> {
         val items = mutableListOf<BookingDayItem>()
         val cal = Calendar.getInstance()
         val todayIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
-        for (i in startOffset until (startOffset + 14)) {
+        val endExclusive = minOf(startOffset + 14, effectiveMaxAdvanceDays() + 1)
+        for (i in startOffset until endExclusive) {
             val c = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, i) }
             val iso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(c.time)
             val parts = iso.split("-").mapNotNull { it.toIntOrNull() }
@@ -307,7 +328,8 @@ class BookingActivity : BaseActivity() {
     private fun showStandardCalendar() {
         val currentIso = viewModel.state.value.date.ifBlank { null }
         val todayIso = JalaliDateHelper.getTodayIso()
-        PersianDatePickerDialog.show(this, initialIsoDate = currentIso, minIsoDate = todayIso) { iso, _ ->
+        val maxIso = maxAdvanceIsoDate()
+        PersianDatePickerDialog.show(this, initialIsoDate = currentIso, minIsoDate = todayIso, maxIsoDate = maxIso) { iso, _ ->
             val chosenCal = JalaliDateHelper.parseIsoToCalendar(iso)
             val todayCal = Calendar.getInstance()
             val diffMs = if (chosenCal != null) chosenCal.timeInMillis - todayCal.timeInMillis else 0L
@@ -328,6 +350,13 @@ class BookingActivity : BaseActivity() {
 
     private fun render(state: BookingUiState) {
         val isSuccess = state.bookedTrackingCode != null
+
+        val maxDays = state.selectedBranch?.maxAdvanceDays ?: 90
+        if (maxDays != lastMaxAdvanceDays) {
+            lastMaxAdvanceDays = maxDays
+            if (windowOffsetDays > maxDays) windowOffsetDays = 0
+            refreshDateStrip(windowOffsetDays)
+        }
 
         // Display error toast if present and clear it
         if (!state.error.isNullOrBlank()) {

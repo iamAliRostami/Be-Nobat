@@ -983,4 +983,25 @@
     <string name="announcement_search_branches_hint">ابحث عن الفرع أو النشاط...</string>
     <string name="announcement_search_businesses_hint">ابحث عن النشاط أو المدينة...</string>
     <string name="announcements_empty_state">لم يتم إرسال أي رسائل بعد</string>
+    <string name="action_paste">لصق الرقم</string>
+    <string name="paste_clipboard_empty">الحافظة فارغة.</string>
+    <string name="paste_invalid_mobile">النص المنسوخ ليس رقم جوال صالحاً.</string>
+    <string name="max_advance_days_label">حد الحجز المسبق (عدد الأيام من اليوم)</string>
+    <string name="max_advance_days_hint">بين 1 و 365 يوماً (الافتراضي: 90)</string>
+    <string name="max_advance_days_branch_hint">بين 1 و 365 يوماً (فارغ = اتباع إعدادات النشاط)</string>
+    <string name="error_max_advance_days_range">يجب أن يكون نطاق الحجز بين 1 و 365 يوماً.</string>
+    <string name="error_booking_outside_horizon_days">الحجز متاح فقط من اليوم وحتى %1$d يوماً قادماً.</string>
+    <string name="nearby_search_title">البحث حسب الموقع</string>
+    <string name="nearby_use_gps">استخدام موقعي الحالي (GPS)</string>
+    <string name="nearby_pick_on_map">اختيار الموقع على الخريطة</string>
+    <string name="nearby_radius_label">أقصى مسافة</string>
+    <string name="nearby_radius_all">جميع المسافات</string>
+    <string name="nearby_radius_km">حتى %1$d كم</string>
+    <string name="nearby_current_location_label">الأقرب إلى موقعي الحالي</string>
+    <string name="nearby_map_location_label">الأقرب إلى الموقع المحدد</string>
+    <string name="nearby_clear">إزالة الموقع</string>
+    <string name="nearby_permission_denied">مطلوب إذن الموقع للعثور على المراكز القريبة.</string>
+    <string name="nearby_location_unavailable">تعذر الحصول على الموقع الحالي؛ يرجى تفعيل GPS أو الاختيار من الخريطة.</string>
+    <string name="distance_km_format">%1$s كم</string>
+    <string name="distance_m_format">%1$s م</string>
 </resources>
