@@ -20,10 +20,18 @@ object CryptoManager: ICryptoManager {
     private const val ANDROID_KEY_STORE = "AndroidKeyStore"
     private const val GCM_IV_SIZE_BYTES = 12
 
+    @Volatile
+    private var cachedKey: SecretKey? = null
+
     private fun getKey(): SecretKey {
-        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
-        keyStore.getKey(KEY_ALIAS, null)?.let { return it as SecretKey }
-        return createKey()
+        cachedKey?.let { return it }
+        return synchronized(this) {
+            cachedKey?.let { return@synchronized it }
+            val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
+            val key = (keyStore.getKey(KEY_ALIAS, null) as? SecretKey) ?: createKey()
+            cachedKey = key
+            key
+        }
     }
 
     private fun createKey(): SecretKey {
@@ -48,7 +56,7 @@ object CryptoManager: ICryptoManager {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getKey())
         val iv = cipher.iv
-        val encrypted = cipher.doFinal(threshold.toByteArray())
+        val encrypted = cipher.doFinal(threshold.toByteArray(Charsets.UTF_8))
         return Base64.encodeToString(iv + encrypted, Base64.DEFAULT)
     }
 
@@ -59,6 +67,6 @@ object CryptoManager: ICryptoManager {
         val iv = data.sliceArray(0 until GCM_IV_SIZE_BYTES)
         val encrypted = data.sliceArray(GCM_IV_SIZE_BYTES until data.size)
         cipher.init(Cipher.DECRYPT_MODE, getKey(), GCMParameterSpec(128, iv))
-        return String(cipher.doFinal(encrypted))
+        return String(cipher.doFinal(encrypted), Charsets.UTF_8)
     }
 }

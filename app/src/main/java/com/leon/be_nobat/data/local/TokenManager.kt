@@ -99,10 +99,13 @@ class TokenManager(
 
     /** Convenience accessor used by `StartActivity` to decide the launcher target. */
     suspend fun currentSession(): MobileSession? = withContext(Dispatchers.IO) {
-        val token = userToken.first() ?: return@withContext null
-        val userVal = user.first() ?: return@withContext null
-        val exp = expiresAt.first()
-        val refresh = refreshToken.first()
+        val prefs = dataStore.data.first()
+        val token = prefs.decrypt(KEY_TOKEN) ?: return@withContext null
+        val userStr = prefs.decrypt(KEY_USER) ?: return@withContext null
+        val userVal = runCatching { json.decodeFromString(User.serializer(), userStr) }.getOrNull()
+            ?: return@withContext null
+        val exp = prefs.decrypt(KEY_EXPIRES_AT)
+        val refresh = prefs.decrypt(KEY_REFRESH_TOKEN)
         MobileSession(
             accessToken = token,
             tokenType = "Bearer",

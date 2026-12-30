@@ -1035,4 +1035,5 @@
     <string name="nearby_location_unavailable">موقعیت فعلی دریافت نشد؛ لطفاً GPS را روشن کنید یا از روی نقشه انتخاب نمایید.</string>
     <string name="distance_km_format">%1$s کیلومتر</string>
     <string name="distance_m_format">%1$s متر</string>
+    <string name="booking_receipt_size_error">حجم تصویر فیش باید حداکثر ۵ مگابایت باشد.</string>
 </resources>

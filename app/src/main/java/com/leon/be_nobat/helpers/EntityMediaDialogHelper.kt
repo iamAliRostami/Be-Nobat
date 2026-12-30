@@ -427,20 +427,11 @@ object EntityMediaDialogHelper {
     }
 
     private suspend fun encodeUriToBase64(activity: ComponentActivity, uri: Uri): String? =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                activity.contentResolver.openInputStream(uri)?.use { stream ->
-                    val bmp = BitmapFactory.decodeStream(stream) ?: return@runCatching null
-                    val maxDim = 1024
-                    val scaled = if (bmp.width > maxDim || bmp.height > maxDim) {
-                        val ratio = bmp.width.toFloat() / bmp.height.toFloat()
-                        val (w, h) = if (ratio > 1) maxDim to (maxDim / ratio).toInt() else (maxDim * ratio).toInt() to maxDim
-                        Bitmap.createScaledBitmap(bmp, w, h, true)
-                    } else bmp
-                    val baos = ByteArrayOutputStream()
-                    scaled.compress(Bitmap.CompressFormat.JPEG, 85, baos)
-                    Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
-                }
-            }.getOrNull()
-        }
+        ImageEncodingHelper.decodeAndCompressUri(
+            context = activity,
+            uri = uri,
+            maxDim = 1024,
+            quality = 85,
+            keepPreviewBitmap = false,
+        )?.base64
 }

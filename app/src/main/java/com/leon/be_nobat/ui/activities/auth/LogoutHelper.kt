@@ -5,8 +5,12 @@ import android.content.Intent
 import com.leon.be_nobat.data.local.TokenManager
 import com.leon.be_nobat.data.remote.BeNobatApiClient
 import com.leon.be_nobat.ui.activities.LoginActivity
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
@@ -16,7 +20,8 @@ import kotlinx.coroutines.runBlocking
  * Calling [logoutAndRestart] clears the local session synchronously before
  * routing directly to [LoginActivity] (skipping the splash screen and
  * avoiding any race condition where [StartActivity] could read a stale token).
- * The server-side `/auth/logout` call is best-effort in the background.
+ * The server-side `/auth/logout` call is best-effort in the background using
+ * the captured token so clearing local storage never drops the auth header.
  */
 object LogoutHelper {
     fun logoutAndRestart(context: Context) {
@@ -24,17 +29,23 @@ object LogoutHelper {
         val apiClient = koin?.getOrNull<BeNobatApiClient>()
         val tokenManager = koin?.getOrNull<TokenManager>()
 
-        // Capture current token and revoke server-side in background (best-effort).
-        apiClient?.let { api ->
-            CoroutineScope(Dispatchers.IO).launch {
-                runCatching { api.logout() }
+        // Capture the token before clearing local storage so the background revocation
+        // request still carries Authorization: Bearer <token>.
+        val capturedToken = tokenManager?.let { tm ->
+            runBlocking(Dispatchers.IO) {
+                val token = runCatching { tm.userToken.first() }.getOrNull()
+                runCatching { tm.clear() }
+                token
             }
         }
 
-        // Clear local session before navigating so no stale token remains.
-        tokenManager?.let { tm ->
-            runBlocking(Dispatchers.IO) {
-                runCatching { tm.clear() }
+        if (apiClient != null && !capturedToken.isNullOrBlank()) {
+            CoroutineScope(Dispatchers.IO).launch {
+                runCatching {
+                    apiClient.client.post("${apiClient.baseUrl}/auth/logout") {
+                        header(HttpHeaders.Authorization, "Bearer $capturedToken")
+                    }
+                }
             }
         }
 

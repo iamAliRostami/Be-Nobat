@@ -17,6 +17,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -887,9 +888,18 @@ class BeNobatApiClient(
 
     // ====================  INTERNAL HELPERS  ====================
 
+    public suspend inline fun <T> suspendRunCatching(crossinline block: suspend () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
+        }
+
     public suspend inline fun <reified T> get(path: String, crossinline block: HttpRequestBuilder.() -> Unit = {}): Result<T> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            suspendRunCatching {
                 executeWithRefresh(path) { token ->
                     client.get("$baseUrl$path") { block(); bearer(token) }
                 }.ensureSuccess().body<T>()
@@ -898,7 +908,7 @@ class BeNobatApiClient(
 
     public suspend inline fun <reified T> post(path: String, body: JsonObject, crossinline block: HttpRequestBuilder.() -> Unit = {}): Result<T> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            suspendRunCatching {
                 executeWithRefresh(path) { token ->
                     client.post("$baseUrl$path") {
                         contentType(ContentType.Application.Json)
@@ -912,7 +922,7 @@ class BeNobatApiClient(
     /** POST without a request body (e.g. /auth/logout, /appointments/{id}/cancel). */
     public suspend inline fun <reified T> postEmpty(path: String, crossinline block: HttpRequestBuilder.() -> Unit = {}): Result<T> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            suspendRunCatching {
                 executeWithRefresh(path) { token ->
                     client.post("$baseUrl$path") { block(); bearer(token) }
                 }.ensureSuccess().body<T>()
@@ -921,7 +931,7 @@ class BeNobatApiClient(
 
     public suspend inline fun <reified T> put(path: String, body: JsonObject, crossinline block: HttpRequestBuilder.() -> Unit = {}): Result<T> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            suspendRunCatching {
                 executeWithRefresh(path) { token ->
                     client.put("$baseUrl$path") {
                         contentType(ContentType.Application.Json)
@@ -935,7 +945,7 @@ class BeNobatApiClient(
     /** PUT without a request body Ã¢â‚¬â€ used for idempotent toggles (favorites, active flags). */
     public suspend fun putEmpty(path: String): Result<Unit> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            suspendRunCatching {
                 executeWithRefresh(path) { token ->
                     client.put("$baseUrl$path") { bearer(token) }
                 }.ensureSuccess().let { }
@@ -944,7 +954,7 @@ class BeNobatApiClient(
 
     public suspend fun delete(path: String): Result<Unit> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            suspendRunCatching {
                 executeWithRefresh(path) { token ->
                     client.delete("$baseUrl$path") { bearer(token) }
                 }.ensureSuccess().let { }
@@ -954,7 +964,7 @@ class BeNobatApiClient(
     /** DELETE that returns a deserialized body (e.g. `/me/avatar` returns the updated user). */
     public suspend inline fun <reified T> deleteReturning(path: String, crossinline block: HttpRequestBuilder.() -> Unit = {}): Result<T> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            suspendRunCatching {
                 executeWithRefresh(path) { token ->
                     client.delete("$baseUrl$path") { block(); bearer(token) }
                 }.ensureSuccess().body<T>()
@@ -963,7 +973,7 @@ class BeNobatApiClient(
 
     public suspend inline fun <reified T> patch(path: String, body: JsonObject, crossinline block: HttpRequestBuilder.() -> Unit = {}): Result<T> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            suspendRunCatching {
                 executeWithRefresh(path) { token ->
                     client.patch("$baseUrl$path") {
                         contentType(ContentType.Application.Json)

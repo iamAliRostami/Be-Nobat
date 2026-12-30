@@ -1,5 +1,6 @@
 package com.leon.be_nobat.helpers
 
+import com.leon.be_nobat.BuildConfig
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import javax.net.ssl.HostnameVerifier
@@ -9,8 +10,8 @@ import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
 /**
- * SSL helper that ensures compatibility with development/staging tunnel providers (e.g. Serveo / Let's Encrypt ECDSA)
- * across older and newer Android devices without certificate chain validation errors.
+ * SSL helper that ensures compatibility with development/staging tunnel providers (e.g. Serveo)
+ * in debug builds without disabling certificate validation for production traffic in release builds.
  */
 object SslHelper {
 
@@ -27,8 +28,9 @@ object SslHelper {
     }
 
     fun configureHttps(connection: HttpsURLConnection) {
+        if (!BuildConfig.DEBUG) return
         val host = connection.url?.host.orEmpty().lowercase()
-        // For development/tunnel domains, production domain, or local IP, permit the certificate
+        // In debug builds only, permit self-signed/tunnel certificates for local & staging hosts.
         if (host.endsWith("serveousercontent.com") || host.endsWith("benobat.ir") || host == "localhost" || host == "10.0.2.2" || host == "127.0.0.1") {
             try {
                 connection.sslSocketFactory = tunnelSslContext.socketFactory

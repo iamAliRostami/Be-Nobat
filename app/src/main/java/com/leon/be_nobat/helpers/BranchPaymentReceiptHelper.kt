@@ -336,30 +336,27 @@ object BranchPaymentReceiptHelper {
 
         // Handle image selection callback from activity launcher
         onSelectedUriCallbackSetter { uri ->
-            try {
-                activity.contentResolver.openInputStream(uri)?.use { stream ->
-                    val bmp = BitmapFactory.decodeStream(stream)
-                    if (bmp != null) {
-                        val maxDim = 1200
-                        val scaled = if (bmp.width > maxDim || bmp.height > maxDim) {
-                            val ratio = bmp.width.toFloat() / bmp.height.toFloat()
-                            val (w, h) = if (ratio > 1) maxDim to (maxDim / ratio).toInt() else (maxDim * ratio).toInt() to maxDim
-                            Bitmap.createScaledBitmap(bmp, w, h, true)
-                        } else bmp
-
-                        val baos = ByteArrayOutputStream()
-                        scaled.compress(Bitmap.CompressFormat.JPEG, 85, baos)
-                        val bytes = baos.toByteArray()
-                        selectedBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                        selectedContentType = "image/jpeg"
-
-                        ivReceiptPreview.setImageBitmap(scaled)
+            activity.lifecycleScope.launch {
+                try {
+                    val encoded = ImageEncodingHelper.decodeAndCompressUri(
+                        context = activity,
+                        uri = uri,
+                        maxDim = 1200,
+                        quality = 85,
+                        keepPreviewBitmap = true,
+                    )
+                    if (encoded != null) {
+                        selectedBase64 = encoded.base64
+                        selectedContentType = encoded.contentType
+                        encoded.previewBitmap?.let { ivReceiptPreview.setImageBitmap(it) }
                         cardReceiptPreview.isVisible = true
                         btnSelectReceiptImage.text = activity.getString(R.string.business_request_receipt_change_btn)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Toast.makeText(activity, "خطا در بارگذاری تصویر: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
-            } catch (e: Exception) {
-                Toast.makeText(activity, "خطا در بارگذاری تصویر: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
 

@@ -673,79 +673,85 @@ class ProfileActivity : BaseActivity() {
     }
 
     private fun uploadAvatarFromUri(uri: Uri) {
-        try {
-            val orientation = try {
-                contentResolver.openInputStream(uri)?.use { stream ->
-                    ExifInterface(stream).getAttributeInt(
-                        ExifInterface.TAG_ORIENTATION,
+        lifecycleScope.launch {
+            try {
+                val encoded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val orientation = try {
+                        contentResolver.openInputStream(uri)?.use { stream ->
+                            ExifInterface(stream).getAttributeInt(
+                                ExifInterface.TAG_ORIENTATION,
+                                ExifInterface.ORIENTATION_NORMAL
+                            )
+                        } ?: ExifInterface.ORIENTATION_NORMAL
+                    } catch (_: Exception) {
                         ExifInterface.ORIENTATION_NORMAL
-                    )
-                } ?: ExifInterface.ORIENTATION_NORMAL
-            } catch (_: Exception) {
-                ExifInterface.ORIENTATION_NORMAL
+                    }
+
+                    val maxDim = 2048
+                    val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    contentResolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream, null, boundsOptions)
+                    }
+
+                    var sampleSize = 1
+                    while (boundsOptions.outWidth / sampleSize > maxDim * 2 || boundsOptions.outHeight / sampleSize > maxDim * 2) {
+                        sampleSize *= 2
+                    }
+
+                    val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                    val rawBitmap = contentResolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream, null, decodeOptions)
+                    } ?: return@withContext null
+
+                    val oriented = rotateBitmapIfRequired(rawBitmap, orientation)
+
+                    // Downscale large bitmaps so we stay well under the 2 MiB raw
+                    // server-side limit even before base64 encoding (which inflates
+                    // by ~33%). 2048x2048 is a generous max for a profile avatar.
+                    val scaled = if (oriented.width > maxDim || oriented.height > maxDim) {
+                        val scale = maxDim.toFloat() / maxOf(oriented.width, oriented.height)
+                        Bitmap.createScaledBitmap(
+                            oriented,
+                            (oriented.width * scale).toInt().coerceAtLeast(1),
+                            (oriented.height * scale).toInt().coerceAtLeast(1),
+                            true,
+                        ).also { if (it !== oriented) oriented.recycle() }
+                    } else oriented
+
+                    // Encode as JPEG (much smaller than PNG for photo content),
+                    // then fall back to lower quality if JPEG size is unexpectedly large.
+                    val jpegStream = ByteArrayOutputStream()
+                    scaled.compress(Bitmap.CompressFormat.JPEG, 85, jpegStream)
+                    var bytes = jpegStream.toByteArray()
+
+                    // Hard cap at ~1.4 MiB raw so base64 output stays under 2 MiB.
+                    val maxRaw = 1_400_000
+                    if (bytes.size > maxRaw) {
+                        val lowered = ByteArrayOutputStream()
+                        scaled.compress(Bitmap.CompressFormat.JPEG, 60, lowered)
+                        bytes = lowered.toByteArray()
+                    }
+                    // Final fallback: if JPEG is still too big, drop quality to 40.
+                    if (bytes.size > maxRaw) {
+                        val last = ByteArrayOutputStream()
+                        scaled.compress(Bitmap.CompressFormat.JPEG, 40, last)
+                        bytes = last.toByteArray()
+                    }
+
+                    scaled.recycle()
+                    "image/jpeg" to Base64.encodeToString(bytes, Base64.NO_WRAP)
+                }
+
+                if (encoded == null) {
+                    Snackbar.make(findViewById(R.id.scrollView), getString(R.string.error_generic), Snackbar.LENGTH_SHORT).show()
+                    return@launch
+                }
+                viewModel.uploadAvatar(encoded.first, encoded.second)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Snackbar.make(findViewById(R.id.scrollView), e.message ?: getString(R.string.error_generic), Snackbar.LENGTH_SHORT).show()
             }
-
-            val maxDim = 2048
-            val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, boundsOptions)
-            }
-
-            var sampleSize = 1
-            while (boundsOptions.outWidth / sampleSize > maxDim * 2 || boundsOptions.outHeight / sampleSize > maxDim * 2) {
-                sampleSize *= 2
-            }
-
-            val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-            val rawBitmap = contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, decodeOptions)
-            }
-            if (rawBitmap == null) {
-                Snackbar.make(findViewById(R.id.scrollView), getString(R.string.error_generic), Snackbar.LENGTH_SHORT).show()
-                return
-            }
-
-            val oriented = rotateBitmapIfRequired(rawBitmap, orientation)
-
-            // Downscale large bitmaps so we stay well under the 2 MiB raw
-            // server-side limit even before base64 encoding (which inflates
-            // by ~33%). 2048x2048 is a generous max for a profile avatar.
-            val scaled = if (oriented.width > maxDim || oriented.height > maxDim) {
-                val scale = maxDim.toFloat() / maxOf(oriented.width, oriented.height)
-                Bitmap.createScaledBitmap(
-                    oriented,
-                    (oriented.width * scale).toInt().coerceAtLeast(1),
-                    (oriented.height * scale).toInt().coerceAtLeast(1),
-                    true,
-                ).also { if (it !== oriented) oriented.recycle() }
-            } else oriented
-
-            // Encode as JPEG (much smaller than PNG for photo content),
-            // then fall back to PNG if JPEG size is unexpectedly large.
-            val jpegStream = ByteArrayOutputStream()
-            scaled.compress(Bitmap.CompressFormat.JPEG, 85, jpegStream)
-            var bytes = jpegStream.toByteArray()
-            var contentType = "image/jpeg"
-
-            // Hard cap at ~1.4 MiB raw so base64 output stays under 2 MiB.
-            val maxRaw = 1_400_000
-            if (bytes.size > maxRaw) {
-                val lowered = ByteArrayOutputStream()
-                scaled.compress(Bitmap.CompressFormat.JPEG, 60, lowered)
-                bytes = lowered.toByteArray()
-            }
-            // Final fallback: if JPEG is still too big, drop quality to 40.
-            if (bytes.size > maxRaw) {
-                val last = ByteArrayOutputStream()
-                scaled.compress(Bitmap.CompressFormat.JPEG, 40, last)
-                bytes = last.toByteArray()
-            }
-
-            scaled.recycle()
-            val base64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-            viewModel.uploadAvatar(contentType, base64)
-        } catch (e: Exception) {
-            Snackbar.make(findViewById(R.id.scrollView), e.message ?: getString(R.string.error_generic), Snackbar.LENGTH_SHORT).show()
         }
     }
 

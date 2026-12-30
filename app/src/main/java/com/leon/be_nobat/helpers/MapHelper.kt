@@ -246,6 +246,10 @@ object MapHelper {
             }, 700)
         }
 
+        dialog.setOnDismissListener {
+            cleanupWebView(webView, jsInterfaceName = "AndroidBridge")
+        }
+
         dialog.show()
     }
 
@@ -317,7 +321,20 @@ object MapHelper {
             }, 700)
         }
 
+        dialog.setOnDismissListener {
+            cleanupWebView(webView, jsInterfaceName = null)
+        }
+
         dialog.show()
+    }
+
+    private fun cleanupWebView(webView: WebView, jsInterfaceName: String?) {
+        webView.removeCallbacks(null)
+        jsInterfaceName?.let { webView.removeJavascriptInterface(it) }
+        webView.stopLoading()
+        webView.loadUrl("about:blank")
+        (webView.parent as? android.view.ViewGroup)?.removeView(webView)
+        webView.destroy()
     }
 
     private data class NavigationAppOption(

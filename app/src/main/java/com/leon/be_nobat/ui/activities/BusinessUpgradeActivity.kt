@@ -807,34 +807,29 @@ class BusinessUpgradeActivity : BaseActivity() {
     }
 
     private fun uploadReceiptFromUri(uri: Uri) {
-        try {
-            contentResolver.openInputStream(uri)?.use { stream ->
-                val bmp = BitmapFactory.decodeStream(stream) ?: return
-                // Scale bitmap if too large
-                val maxDim = 1200
-                val scaled = if (bmp.width > maxDim || bmp.height > maxDim) {
-                    val ratio = bmp.width.toFloat() / bmp.height.toFloat()
-                    val targetW = if (ratio >= 1) maxDim else (maxDim * ratio).toInt()
-                    val targetH = if (ratio >= 1) (maxDim / ratio).toInt() else maxDim
-                    Bitmap.createScaledBitmap(bmp, targetW, targetH, true)
-                } else bmp
+        lifecycleScope.launch {
+            try {
+                val encoded = com.leon.be_nobat.helpers.ImageEncodingHelper.decodeAndCompressUri(
+                    context = this@BusinessUpgradeActivity,
+                    uri = uri,
+                    maxDim = 1200,
+                    quality = 85,
+                    keepPreviewBitmap = false,
+                ) ?: return@launch
 
-                val baos = ByteArrayOutputStream()
-                scaled.compress(Bitmap.CompressFormat.JPEG, 85, baos)
-                val bytes = baos.toByteArray()
-                val base64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
                 val trackingCode = findViewById<TextInputEditText>(R.id.etPendingTrackingCode)?.text?.toString()?.trim()
-
                 viewModel.uploadReceipt(
                     ReceiptUploadInput(
                         trackingCode = trackingCode?.ifBlank { null },
-                        contentType = "image/jpeg",
-                        dataBase64 = base64
+                        contentType = encoded.contentType,
+                        dataBase64 = encoded.base64
                     )
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showToast("خطا در خواندن تصویر فیش: ${e.message}")
             }
-        } catch (e: Exception) {
-            showToast("خطا در خواندن تصویر فیش: ${e.message}")
         }
     }
 }

@@ -36,6 +36,7 @@ class StartActivity : AppCompatActivity() {
     private val tokenManager: TokenManager by inject()
     private val authRepository: AuthRepository by inject()
     private var isNavigated = false
+    private var videoCompleted = false
     private var resolvedTarget: Intent? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,6 +103,10 @@ class StartActivity : AppCompatActivity() {
             // Resolve target route in background while animation runs
             val target = resolveTargetIntent()
             resolvedTarget = target
+            if (videoCompleted) {
+                navigateToTarget(target)
+                return@launch
+            }
 
             // Fallback timeout to guarantee transition even if video playback has issues
             delay(STANDARD_SPLASH_DURATION_MS)
@@ -146,22 +151,27 @@ class StartActivity : AppCompatActivity() {
                         mp.playbackParams = params
                     } catch (_: Exception) {
                     }
-                    mp.setOnCompletionListener {
-                        resolvedTarget?.let { target -> navigateToTarget(target) }
-                    }
                     start()
                 }
                 setOnCompletionListener {
+                    videoCompleted = true
                     resolvedTarget?.let { target -> navigateToTarget(target) }
                 }
                 setOnErrorListener { _, _, _ ->
+                    videoCompleted = true
                     resolvedTarget?.let { target -> navigateToTarget(target) }
                     true
                 }
             }
         } catch (_: Exception) {
+            videoCompleted = true
             resolvedTarget?.let { target -> navigateToTarget(target) }
         }
+    }
+
+    override fun onDestroy() {
+        findViewById<VideoView>(R.id.vvSplashVideo)?.stopPlayback()
+        super.onDestroy()
     }
 
     /**

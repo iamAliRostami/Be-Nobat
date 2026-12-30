@@ -356,23 +356,15 @@ class AdminBusinessEditActivity : BaseActivity() {
     private fun processImage(uri: Uri, onResult: (String, Bitmap) -> Unit) {
         lifecycleScope.launch {
             try {
-                val result = withContext(Dispatchers.IO) {
-                    contentResolver.openInputStream(uri)?.use { stream ->
-                        val bmp = BitmapFactory.decodeStream(stream) ?: return@withContext null
-                        val maxDim = 1024
-                        val scaled = if (bmp.width > maxDim || bmp.height > maxDim) {
-                            val ratio = bmp.width.toFloat() / bmp.height.toFloat()
-                            val (w, h) = if (ratio > 1) maxDim to (maxDim / ratio).toInt() else (maxDim * ratio).toInt() to maxDim
-                            Bitmap.createScaledBitmap(bmp, w, h, true)
-                        } else bmp
-
-                        val baos = ByteArrayOutputStream()
-                        scaled.compress(Bitmap.CompressFormat.JPEG, 85, baos)
-                        val base64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
-                        base64 to scaled
-                    }
-                } ?: return@launch
-                onResult(result.first, result.second)
+                val encoded = com.leon.be_nobat.helpers.ImageEncodingHelper.decodeAndCompressUri(
+                    context = this@AdminBusinessEditActivity,
+                    uri = uri,
+                    maxDim = 1024,
+                    quality = 85,
+                    keepPreviewBitmap = true,
+                ) ?: return@launch
+                val preview = encoded.previewBitmap ?: return@launch
+                onResult(encoded.base64, preview)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
